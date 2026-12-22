@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self' https://api.dropboxapi.com https://content.dropboxapi.com">
+  <title>Prévention</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0b2a5b">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/icone-192.png">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div class="tricolore" aria-hidden="true"><span></span><span></span><span></span></div>
+
+  <header class="topbar">
+    <button class="icon-btn menu-toggle" id="menuToggle" aria-label="Afficher le menu" aria-controls="sidebar" aria-expanded="false">☰</button>
+    <div class="brand">
+      <img src="assets/icon.svg" alt="" class="brand-logo">
+      <div>
+        <div class="brand-title" id="brandTitle">Prévention</div>
+        <div class="brand-sub" id="brandSub"></div>
+      </div>
+    </div>
+    <div class="clock" aria-live="off">
+      <div class="clock-time" id="clockTime">--:--:--</div>
+      <div class="clock-date" id="clockDate"></div>
+    </div>
+    <div class="top-actions">
+      <button class="btn btn-ghost" id="btnImport" title="Importer un tableau Excel ou une sauvegarde JSON">⭳ Importer</button>
+      <button class="btn btn-ghost" id="btnExport" title="Sauvegarder toutes les données (JSON)">⭱ Exporter</button>
+      <a class="icon-btn sync-btn" id="btnSync" href="#/synchronisation" title="Synchronisation" aria-label="Synchronisation">⇄</a>
+      <button class="icon-btn" id="themeToggle" aria-label="Basculer thème clair / sombre" title="Thème jour / nuit">☾</button>
+      <input type="file" id="fileImport" accept=".json,.xlsx,.xlsm,.xls" hidden>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav class="sidebar" id="sidebar" aria-label="Modules">
+      <ul class="nav" id="nav"></ul>
+      <div class="sidebar-foot">
+        <span class="version" id="appVersion"></span>
+        <a class="sync-state" id="syncState" href="#/synchronisation">● Local</a>
+      </div>
+    </nav>
+
+    <main class="content" id="content" tabindex="-1"></main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Application vide : les données arrivent par la synchronisation -->
+  <script src="js/vide.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/stats.js"></script>
+  <script src="js/referentiel.js"></script>
+  <script src="js/agents-regles.js"></script>
+  <script src="js/calendrier-regles.js"></script>
+  <script src="js/seances-regles.js"></script>
+  <script src="js/documents-regles.js"></script>
+  <script src="js/annees-regles.js"></script>
+  <script src="js/synchro-regles.js"></script>
+  <script src="js/editions-regles.js"></script>
+  <script src="js/xlsx.js"></script>
+  <script src="js/import-regles.js"></script>
+  <script src="js/export-regles.js"></script>
+  <script src="js/chiffrement.js"></script>
+  <script src="js/dropbox.js"></script>
+  <script src="js/qr.js"></script>
+  <script src="js/synchro.js"></script>
+  <!-- Interface -->
+  <script src="js/ui.js"></script>
+  <script src="js/graphiques.js"></script>
+  <script src="js/modules/accueil.js"></script>
+  <script src="js/modules/ecoles.js"></script>
+  <script src="js/modules/agents.js"></script>
+  <script src="js/modules/seances.js"></script>
+  <script src="js/modules/calendrier.js"></script>
+  <script src="js/modules/suivi.js"></script>
+  <script src="js/modules/editions.js"></script>
+  <script src="js/modules/statistiques.js"></script>
+  <script src="js/modules/annees.js"></script>
+  <script src="js/modules/documents.js"></script>
+  <script src="js/modules/donnees.js"></script>
+  <script src="js/modules/synchronisation.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/installation.js"></script>
+</body>
+</html>

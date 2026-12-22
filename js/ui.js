@@ -1,0 +1,115 @@
+/*
+ * Outils d'interface partagés par tous les modules.
+ * Toute donnée insérée dans du HTML passe par esc().
+ */
+(function (PR) {
+  'use strict';
+
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const pad = n => String(n).padStart(2, '0');
+  const isoDate = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const parseISO = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+  const fmt = {
+    long: new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+    court: new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }),
+    moisCourt: new Intl.DateTimeFormat('fr-FR', { month: 'short' }),
+    moisAnnee: new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' })
+  };
+  const heure = h => (h ? h.replace(':', 'h') : '');
+
+  const nombre = n => Number(n).toLocaleString('fr-FR');
+  const pluriel = (n, mot, fin) => nombre(n) + ' ' + mot + (n > 1 ? fin || 's' : '');
+  /** Tant que tout n'est pas fait, l'arrondi ne donne jamais « 100 % ». */
+  const pourcent = x => (x < 1 ? Math.min(99, Math.round(100 * x)) : 100) + '\u00a0%';
+
+  // Reste affiché plus longtemps si le message est long (environ 15 caractères lus par seconde)
+  function toast(msg) {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => t.classList.remove('show'), Math.max(2600, Math.min(15000, msg.length * 65)));
+  }
+
+  // Liens téléphone / e-mail sûrs
+  const telLink = t => t ? `<a href="tel:${esc(t.replace(/\s/g, ''))}">${esc(t)}</a>` : '<span class="muted">—</span>';
+  const mailLink = m => m ? `<a href="mailto:${esc(m)}">${esc(m)}</a>` : '<span class="muted">—</span>';
+
+  /**
+   * Fenêtre de formulaire.
+   * opts = { titre, html (champs), valider: FormData → {ok, erreurs} | Promise, libelleOk,
+   *          large (fenêtre élargie), surFermeture (appelée après fermeture, enregistrement ou abandon) }
+   * Les erreurs s'affichent sous les champs portant data-err="cle".
+   */
+  function formDialog(opts) {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'dialog' + (opts.large ? ' dialog-large' : '');
+    dlg.innerHTML = `
+      <form method="dialog" novalidate>
+        <header class="dialog-head"><h2>${esc(opts.titre)}</h2>
+          <button type="button" class="icon-btn-plain" data-close aria-label="Fermer">✕</button></header>
+        <div class="dialog-body">${opts.html}</div>
+        <footer class="dialog-foot">
+          <button type="button" class="btn" data-close>Annuler</button>
+          <button type="submit" class="btn btn-primary">${esc(opts.libelleOk || 'Enregistrer')}</button>
+        </footer>
+      </form>`;
+    document.body.appendChild(dlg);
+    const form = $('form', dlg);
+    const close = () => { dlg.close(); dlg.remove(); if (opts.surFermeture) opts.surFermeture(); };
+    $$('[data-close]', dlg).forEach(b => b.addEventListener('click', close));
+    dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      $$('[data-err]', dlg).forEach(el => { el.textContent = ''; });
+      $$('.invalid', dlg).forEach(el => el.classList.remove('invalid'));
+      const res = opts.valider(new FormData(form), form);
+      if (res && res.ok) { close(); return; }
+      const errs = (res && res.erreurs) || {};
+      Object.keys(errs).forEach(k => {
+        const el = $(`[data-err="${k}"]`, dlg);
+        if (el) { el.textContent = errs[k]; const f = el.parentElement.querySelector('input,select,textarea'); if (f) f.classList.add('invalid'); }
+      });
+      const first = $('.invalid', dlg); if (first) first.focus();
+    });
+    dlg.showModal();
+    const firstInput = $('input:not([type=hidden]),select,textarea', dlg);
+    if (firstInput) firstInput.focus();
+    return dlg;
+  }
+
+  function confirmer(message) { return window.confirm(message); }
+
+  /**
+   * Filtres d'une page : seul le résultat est redessiné, par afficher(paramètres). Le formulaire reste en place, pour qu'une date puisse
+   * être tapée en entier au clavier. adresse(FormData) → « #/… », enregistrée sans recharger. Champ de date vidé ou incomplet : la dernière
+   * date complète reste utilisée.
+   */
+  function surFiltres(form, adresse, afficher) {
+    const dates = {}, retenir = () => $$('input[type=date]', form).forEach(i => { if (i.value) dates[i.name] = i.value; });
+    retenir();
+    form.addEventListener('submit', e => e.preventDefault());
+    form.addEventListener('change', () => {
+      retenir();
+      const fd = new FormData(form); Object.keys(dates).forEach(k => fd.set(k, dates[k]));
+      const hash = adresse(fd);
+      history.replaceState(null, '', hash); afficher(new URLSearchParams(hash.split('?')[1] || ''));
+    });
+  }
+
+  /** Copie un texte et l'annonce ; en cas de refus du navigateur, l'affiche pour le recopier. */
+  function copier(texte, message) {
+    const secours = () => {
+      const t = document.createElement('textarea');
+      t.value = texte; t.className = 'sr-only'; document.body.appendChild(t); t.select();
+      const ok = document.execCommand('copy'); t.remove();
+      toast(ok ? message : 'Copie impossible : ' + texte);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(texte).then(() => toast(message), secours);
+    else secours();
+  }
+
+  PR.ui = { $, $$, esc, pad, isoDate, parseISO, fmt, heure, nombre, pluriel, pourcent, toast, telLink, mailLink, formDialog, confirmer, surFiltres, copier };
+})(window.PR = window.PR || {});
