@@ -8,8 +8,13 @@
 (function (PR) {
   'use strict';
 
-  const KEY = PR.serviceData.cle + '-prevention-routiere';
-  const BACKUP_KEY = KEY + ':avant-migration';
+  // Versions 0.1 à 0.8.0 : données rangées sous ANCIENNE. Une ancienne copie de l'application, rouverte par mégarde, y remplace
+  // ce qu'elle ne sait pas lire par ses données de départ. Depuis la v0.8.1, les données ont leur propre clé, qu'elle ne touche pas.
+  const ANCIENNE = PR.serviceData.cle + '-prevention-routiere';
+  const KEY = ANCIENNE + ':donnees';
+  const BACKUP_KEY = ANCIENNE + ':avant-migration';
+  const ECART_KEY = ANCIENNE + ':illisible'; // données impossibles à lire, mises de côté
+  const REPERE_KEY = ANCIENNE + ':reprise'; // date des données de l'ancienne version, au moment de leur reprise
   const COLLECTIONS = ['actions', 'modules', 'ecoles', 'agents', 'equipes', 'codes', 'planning', 'classes', 'seances', 'statuts', 'documents', 'archives'];
   // Collections présentes depuis la v0.1 : exigées avant migration d'un fichier importé.
   const COLLECTIONS_V1 = ['actions', 'modules', 'ecoles', 'agents', 'equipes', 'classes', 'seances', 'statuts', 'documents'];
@@ -94,23 +99,38 @@
     return data;
   }
 
+  function lire(cle) { try { return JSON.parse(localStorage.getItem(cle)) || {}; } catch (e) { return {}; } }
+
+  /** Données d'une version 0.1 à 0.8.0. Si une copie plus ancienne les a déjà remplacées, elle les avait d'abord mises de côté : ce sont celles-là. */
+  function anciennes() {
+    const cote = lire(BACKUP_KEY).schemaVersion || 0;
+    return localStorage.getItem(cote > (lire(ANCIENNE).schemaVersion || 0) && cote <= PR.seed.schemaVersion ? BACKUP_KEY : ANCIENNE);
+  }
+
+  /**
+   * Charge les données enregistrées, sans jamais les écraser : illisibles, elles sont mises de côté ;
+   * plus récentes que cette version de l'application, elles sont refusées (erreur de code « recente ») et rien n'est écrit.
+   */
   function load() {
-    try {
-      const raw = localStorage.getItem(KEY);
-      if (raw) {
-        let parsed = JSON.parse(raw);
-        if (parsed.schemaVersion !== PR.seed.schemaVersion) {
+    const propres = localStorage.getItem(KEY), raw = propres || anciennes();
+    if (raw) {
+      try {
+        let lu = JSON.parse(raw);
+        if (lu.schemaVersion > PR.seed.schemaVersion) throw Object.assign(new Error('Données enregistrées par une version plus récente de l\'application'), { code: 'recente' });
+        const convertir = lu.schemaVersion !== PR.seed.schemaVersion, repere = (lu.meta || {}).modifieLe || '';
+        if (convertir) {
           localStorage.setItem(BACKUP_KEY, raw); // copie de sécurité avant migration
-          parsed = migrate(parsed);
-          db = parsed;
-          save();
-          return db;
+          lu = migrate(lu);
         }
-        db = parsed;
+        db = lu;
+        if (!propres) localStorage.setItem(REPERE_KEY, repere);
+        if (convertir || !propres) save(convertir);
         return db;
+      } catch (e) {
+        if (e.code === 'recente') throw e;
+        console.error('[store] lecture ou migration impossible : données mises de côté, données initiales chargées', e);
+        localStorage.setItem(ECART_KEY, raw);
       }
-    } catch (e) {
-      console.error('[store] lecture ou migration impossible, données initiales chargées', e);
     }
     db = clone(PR.seed);
     db.meta = { creeLe: new Date().toISOString(), modifieLe: new Date().toISOString(), appareil: deviceLabel() };
@@ -179,7 +199,19 @@
     remplacer(data, { creation: false });
   }
 
-  function reset() { localStorage.removeItem(KEY); load(); }
+  /** Retour aux données de départ : aucune trace des précédentes ne reste sur l'appareil. */
+  function reset() { [KEY, ANCIENNE, BACKUP_KEY, ECART_KEY, REPERE_KEY].forEach(k => localStorage.removeItem(k)); load(); }
+
+  /** Une ancienne copie de l'application (0.1 à 0.8.0) a enregistré quelque chose depuis la reprise de ses données : rend la date, sinon ''. */
+  function ancienneOuverte() {
+    const repere = localStorage.getItem(REPERE_KEY), le = (lire(ANCIENNE).meta || {}).modifieLe || '';
+    return repere !== null && le !== repere ? le : '';
+  }
+  function ancienneVue() { localStorage.setItem(REPERE_KEY, (lire(ANCIENNE).meta || {}).modifieLe || ''); }
+
+  /** Données illisibles mises de côté par load(), telles quelles ; '' s'il n'y en a pas. */
+  function illisibles() { return localStorage.getItem(ECART_KEY) || ''; }
+  function oublierIllisibles() { localStorage.removeItem(ECART_KEY); }
 
   /** Relit les données enregistrées : une autre fenêtre de l'application a pu les changer. Rend vrai si elles ont changé. */
   function relire() {
@@ -193,5 +225,5 @@
 
   function onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 
-  PR.store = { load, save, all, get, upsert, remove, snapshot, remplacer, exportJSON, importJSON, reset, relire, onChange, migrate, KEY, COLLECTIONS };
+  PR.store = { load, save, all, get, upsert, remove, snapshot, remplacer, exportJSON, importJSON, reset, relire, onChange, migrate, ancienneOuverte, ancienneVue, illisibles, oublierIllisibles, KEY, ANCIENNE, COLLECTIONS };
 })(typeof window !== 'undefined' ? (window.PR = window.PR || {}) : (globalThis.PR = globalThis.PR || {}));

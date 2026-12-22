@@ -187,5 +187,5 @@
   }
 
   PR.modules = PR.modules || {};
-  PR.modules.donnees = { render, exporter, importer, exporterTableau, apercuOuvert: () => !!enCours };
+  PR.modules.donnees = { telecharger, render, exporter, importer, exporterTableau, apercuOuvert: () => !!enCours };
 })(window.PR = window.PR || {});

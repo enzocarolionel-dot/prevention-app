@@ -13,6 +13,19 @@
     return { ecole, titre: ecole ? 'École ' + ecole.nom : '—', detail: niv + ' · ' + ens };
   }
 
+  /** Ce qui s'est passé sur cet appareil hors de cette version : ancienne copie rouverte, données illisibles mises de côté. */
+  function avis() {
+    const le = PR.store.ancienneOuverte(), d = le && new Date(le);
+    return (le ? `<div class="card note-relance" id="avisAncienne">
+        <p><strong>Une ancienne copie de l'application a été ouverte</strong> le ${esc(d.toLocaleDateString('fr-FR'))} à ${esc(d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }))}. Vos données d'ici sont intactes. Ce qui a été saisi dans l'ancienne copie n'y est pas.</p>
+        <p class="muted small">Pour ne plus confondre, supprimez cette ancienne copie ou retirez son raccourci.</p>
+        <button class="btn btn-sm" type="button" data-avis="ancienne">J'ai compris</button></div>` : '')
+      + (PR.store.illisibles() ? `<div class="card note-relance" id="avisIllisible">
+        <p><strong>Les données enregistrées n'ont pas pu être lues.</strong> Elles sont mises de côté, et l'application est repartie des données de départ.</p>
+        <p class="muted small">Pour retrouver vos saisies, cliquez sur « Importer » et choisissez votre dernière sauvegarde.</p>
+        <button class="btn btn-sm" type="button" data-avis="garder">Enregistrer les données mises de côté</button> <button class="btn btn-sm" type="button" data-avis="oublier">C'est réglé</button></div>` : '');
+  }
+
   function render(root) {
     const db = PR.store.snapshot();
     const today = isoDate(new Date());
@@ -58,7 +71,7 @@
           <p><a href="#/annees">Année scolaire ${esc(db.annee)}</a> · Actions PM01 (sécurité routière) et PM02 (donner l'alerte)</p>
         </div>
       </div>
-
+      ${avis()}
       <section class="grid kpis" aria-label="Indicateurs clés">
         <a class="card kpi kpi-link" href="#/ecoles?inscrites=1"><div class="label">Écoles inscrites</div><div class="value">${s.ecoles}</div><div class="sub">sur ${nbEcoles} écoles ${esc(PR.referentiel.service(db).a)}</div></a>
         <div class="card kpi"><div class="label">Classes</div><div class="value">${s.classes}</div><div class="sub">${s.elevesInscrits} élèves inscrits</div></div>
@@ -76,6 +89,11 @@
         <div class="card" id="miniCal"></div>
       </section>`;
 
+    root.querySelectorAll('[data-avis]').forEach(b => b.addEventListener('click', () => {
+      if (b.dataset.avis === 'garder') return PR.modules.donnees.telecharger(PR.store.illisibles(), 'application/json', 'donnees-mises-de-cote.json');
+      if (b.dataset.avis === 'ancienne') PR.store.ancienneVue(); else PR.store.oublierIllisibles();
+      render(root);
+    }));
     miniCalendrier($('#miniCal', root), new Date(), new Set(db.seances.filter(x => x.date).map(x => x.date)));
   }
 

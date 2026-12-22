@@ -7,7 +7,7 @@
   'use strict';
   const { $, $$, esc, pad, fmt, toast } = PR.ui;
 
-  const VERSION = '0.8.0';
+  const VERSION = '0.8.1';
   const THEME_KEY = PR.serviceData.cle + '-theme';
 
   // ----- Menu (colonne de gauche) ----------------------------------------
@@ -170,8 +170,18 @@
   }
 
   // ----- Démarrage -------------------------------------------------------
+  /** Copie plus ancienne que les données enregistrées sur cet appareil : elle n'ouvre rien et ne change rien. */
+  function refuser() {
+    initTheme(); tick(); setInterval(tick, 1000);
+    ['#btnExport', '#btnImport', '#menuToggle'].forEach(s => { const b = $(s); if (b) b.hidden = true; });
+    $('#content').innerHTML = `
+      <div class="page-head"><div><h1>Cette copie de l'application est ancienne</h1><p>Version ${esc(VERSION)}</p></div></div>
+      <div class="card" id="copieAncienne"><p>Vos données ont été enregistrées par une version plus récente. <strong>Rien n'a été modifié.</strong></p>
+      <p>Fermez cette page, puis ouvrez la dernière version. Pour ne plus confondre, supprimez cette ancienne copie ou retirez son raccourci.</p></div>`;
+  }
+
   function init() {
-    PR.store.load();
+    try { PR.store.load(); } catch (e) { if (e.code !== 'recente') throw e; refuser(); return; }
     $('#appVersion').textContent = 'v' + VERSION + (PR.donnees.demo ? ' · démonstration' : '');
     identite();
     buildNav();
