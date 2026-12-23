@@ -29,7 +29,7 @@
     const moisCourant = date.slice(0, 7);
     const titre = vue === 'mois'
       ? fmt.moisAnnee.format(parseISO(moisCourant + '-01'))
-      : 'Semaine du ' + parseISO(jours[0]).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) + ' au ' + parseISO(jours[6]).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+      : 'Semaine du ' + fmt.jourMois.format(parseISO(jours[0])) + ' au ' + fmt.jour.format(parseISO(jours[6]));
     const vacancesVues = Array.from(new Set(jours.map(j => C.vacances(j)).filter(Boolean)));
     const feriesVus = jours.map(j => C.ferie(j)).filter(Boolean).filter(f => vue === 'semaine' || f.date.startsWith(moisCourant));
     const nbSeances = jours.filter(j => vue === 'semaine' || j.startsWith(moisCourant)).reduce((n, j) => n + (parJour[j] || []).filter(s => s.statut !== 'annule').length, 0);
@@ -57,9 +57,9 @@
       if (v) cls.push('vac');
       // Libellé des vacances : premier jour, lundi de chaque ligne, ou 1er du mois
       const libVac = v && (j === v.debut || i % 7 === 0 || dt.getDate() === 1) ? `<span class="cj-vac">${esc(v.libelle)}</span>` : '';
-      const libJour = vue === 'semaine' ? `${esc(JOURS[i])} <b>${dt.getDate()}</b> ${esc(fmt.moisCourt.format(dt))}` : `<b>${dt.getDate()}</b>`;
+      const num = dt.getDate() === 1 ? '1er' : dt.getDate(), libJour = vue === 'semaine' ? `${esc(JOURS[i])} <b>${num}</b> ${esc(fmt.moisCourt.format(dt))}` : `<b>${num}</b>`;
       return `<div class="${cls.join(' ')}" data-jour="${j}">
-        <button type="button" class="cj-num" data-creer="${j}" aria-label="${vue === 'semaine' ? esc(JOURS[i] + ' ' + dt.getDate() + ' ' + fmt.moisCourt.format(dt)) + ' : ' : ''}${esc(fmt.long.format(dt))}${f ? ' (férié : ' + esc(f.libelle) + ')' : ''}${v ? ' (' + esc(v.libelle) + ')' : ''} — nouvelle séance">${libJour}</button>
+        <button type="button" class="cj-num" data-creer="${j}" aria-label="${vue === 'semaine' ? esc(JOURS[i] + ' ' + num + ' ' + fmt.moisCourt.format(dt)) + ' : ' : ''}${esc(fmt.long.format(dt))}${f ? ' (férié : ' + esc(f.libelle) + ')' : ''}${v ? ' (' + esc(v.libelle) + ')' : ''} — nouvelle séance">${libJour}</button>
         ${f ? `<span class="cj-ferie">${esc(f.libelle)}</span>` : ''}${libVac}
         <div class="cj-seances">${(parJour[j] || []).map(s => puce(s, vue === 'semaine')).join('')}</div>
       </div>`;
@@ -87,7 +87,7 @@
         ${JOURS.map((d, i) => `<div class="cj-dow${i > 4 ? ' we' : ''}">${esc(vue === 'mois' ? d.slice(0, 3) + '.' : d)}</div>`).join('')}
         ${jours.map(cellule).join('')}
       </div>
-      <p class="muted small">Cliquer sur un jour pour programmer une séance à cette date, sur une séance pour la modifier. Vacances : académie d'Aix-Marseille (source data.education.gouv.fr).</p>`;
+      <p class="muted small">Choisir un jour pour y programmer une séance, ou une séance pour la modifier. Vacances : académie d'Aix-Marseille (source data.education.gouv.fr).</p>`;
 
     const rafraichir = () => render(root, params);
     $$('[data-seance]', root).forEach(b => b.addEventListener('click', e => {

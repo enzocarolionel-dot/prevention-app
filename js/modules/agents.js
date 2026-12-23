@@ -352,24 +352,35 @@
   function formCode(agent, iso, apres) {
     const db = PR.store.snapshot();
     const actuel = A.codeAgent(db.planning, agent.id, iso);
-    const connu = db.codes.some(c => c.id === actuel);
-    const cats = Object.keys(A.CATEGORIES).filter(k => db.codes.some(c => c.categorie === k));
+    const ABS = PR.protection.NEUTRE, sansAbsence = !db.codes.some(c => c.id === ABS.id), codes = sansAbsence ? db.codes.concat(ABS) : db.codes; // toujours proposée, même avec d'anciennes données
+    const connu = codes.some(c => c.id === actuel);
+    const cats = Object.keys(A.CATEGORIES).filter(k => codes.some(c => c.categorie === k));
     const html = `
       <p class="full muted">${esc(A.nomAgent(agent))} · ${esc(fmt.long.format(parseISO(iso)))}</p>
       <div class="field"><label for="c-code">Code</label>
         <select id="c-code" name="code"><option value="">— Autre (saisie libre) —</option>
-          ${cats.map(k => `<optgroup label="${esc(A.CATEGORIES[k].libelle)}">${db.codes.filter(c => c.categorie === k).map(c => `<option value="${esc(c.id)}"${c.id === actuel ? ' selected' : ''}>${esc(c.id)} — ${esc(c.libelle)}</option>`).join('')}</optgroup>`).join('')}
+          ${cats.map(k => `<optgroup label="${esc(A.CATEGORIES[k].libelle)}">${codes.filter(c => c.categorie === k).map(c => `<option value="${esc(c.id)}"${c.id === actuel ? ' selected' : ''}>${esc(c.id)} — ${esc(c.libelle)}</option>`).join('')}</optgroup>`).join('')}
         </select></div>
       <div class="field"><label for="c-libre">Ou horaire / code libre</label>
-        <input id="c-libre" name="libre" placeholder="ex. 13h/18h, HS 7h/13h" value="${connu ? '' : esc(actuel)}"><small class="err" data-err="libre"></small></div>`;
+        <input id="c-libre" name="libre" placeholder="ex. 13h/18h, HS 7h/13h" value="${connu ? '' : esc(actuel)}"><small class="err" data-err="libre"></small></div>
+      <div class="field"><label for="c-fin">Jusqu'au <span class="muted small">(si l'absence dure)</span></label>
+        <input id="c-fin" name="fin" type="date" min="${esc(iso)}"><small class="err" data-err="fin"></small></div>
+      <p class="full muted small">Avec une date de fin, ses jours de repos ne changent pas.</p>`;
     formDialog({
       titre: 'Modifier le planning',
       html,
       valider(fd) {
         const code = String(fd.get('libre') || '').trim() || fd.get('code');
         if (!code) return { ok: false, erreurs: { libre: 'Choisir un code ou saisir un horaire.' } };
-        PR.store.upsert('planning', A.definirCode(PR.store.all('planning'), agent.id, iso, code));
-        toast('Planning mis à jour');
+        const fin = String(fd.get('fin') || '') || iso;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(fin) || fin < iso) return { ok: false, erreurs: { fin: 'Le dernier jour vient après le premier.' } };
+        if ((Date.parse(fin) - Date.parse(iso)) / 864e5 > 366) return { ok: false, erreurs: { fin: 'Un an au plus en une fois.' } };
+        if (sansAbsence && (code === ABS.id || code.startsWith(ABS.id + ' '))) PR.store.upsert('codes', Object.assign({}, ABS));
+        const r = A.definirPeriode(PR.store.snapshot(), agent.id, iso, fin, code);
+        if (!r.jours) return { ok: false, erreurs: { fin: 'Aucun jour travaillé entre ces deux dates.' } };
+        r.mois.forEach(m => PR.store.upsert('planning', m));
+        const apresSaisie = PR.store.snapshot(), touchees = apresSaisie.seances.filter(s => s.date >= iso && s.date <= fin && A.alertesSeance(s, apresSaisie).some(a => a.agentId === agent.id && a.niveau === 'erreur')).length;
+        toast('Planning mis à jour' + (fin > iso ? ' : ' + PR.ui.pluriel(r.jours, 'jour') : '') + (touchees ? ' · ' + PR.ui.pluriel(touchees, 'séance') + ' à réaffecter' : ''));
         apres();
         return { ok: true };
       }

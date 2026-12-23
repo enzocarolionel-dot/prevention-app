@@ -64,6 +64,21 @@
     return mois;
   }
 
+  const jourSuivant = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10); };
+  /**
+   * Même code du premier au dernier jour (congé, formation, absence). Comme dans le planning du service, les jours de repos ne changent pas,
+   * sauf si le nouveau code est lui-même un repos. Retourne les mois modifiés (copies), les jours changés et les jours de repos laissés.
+   */
+  function definirPeriode(db, agentId, debut, fin, code) {
+    const mois = new Map(), garder = fin > debut && categorieCode(code, db.codes) !== 'repos', r = { jours: 0, repos: 0 };
+    for (let j = debut; j <= fin; j = jourSuivant(j)) {
+      const id = j.slice(0, 7), plan = mois.has(id) ? [mois.get(id)] : db.planning;
+      if (garder && categorieCode(codeAgent(plan, agentId, j), db.codes) === 'repos') { r.repos++; continue; }
+      mois.set(id, definirCode(plan, agentId, j, code)); r.jours++;
+    }
+    return Object.assign(r, { mois: [...mois.values()] });
+  }
+
   const agentsEquipe = (db, equipeId) => db.agents.filter(a => a.equipeId === equipeId && a.actif !== false);
 
   /**
@@ -155,7 +170,7 @@
   const nomAgent = a => a ? (a.nom + (a.prenom ? ' ' + a.prenom : '')) : '?';
 
   PR.agentsRegles = {
-    CATEGORIES, categorieCode, estDisponible, libelleCode, codeAgent, joursDuMois, definirCode,
+    CATEGORIES, categorieCode, estDisponible, libelleCode, codeAgent, joursDuMois, definirCode, definirPeriode,
     agentsEquipe, alertesSeance, disponibilites, seancesAgent, bilanAgent, validerAgent, peutSupprimerAgent, nomAgent
   };
 })(typeof window !== 'undefined' ? (window.PR = window.PR || {}) : (globalThis.PR = globalThis.PR || {}));

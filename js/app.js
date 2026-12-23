@@ -7,7 +7,7 @@
   'use strict';
   const { $, $$, esc, pad, fmt, toast } = PR.ui;
 
-  const VERSION = '0.9.0';
+  const VERSION = '1.0.0';
   const THEME_KEY = PR.serviceData.cle + '-theme';
 
   // ----- Menu (colonne de gauche) ----------------------------------------
@@ -26,15 +26,15 @@
     { section: 'Ressources' },
     { id: 'documents',    ico: '▣', label: 'Bibliothèque d\'outils' },
     { id: 'donnees',      ico: '⇅', label: 'Import / Export' },
-    { id: 'synchronisation', ico: '⇄', label: 'Synchronisation' }
+    { id: 'synchronisation', ico: '⇄', label: 'Synchronisation' },
+    { id: 'aide',         ico: '?', label: 'Aide' }
   ];
-
-  const disponible = m => PR.modules && PR.modules[m.id];
+  const nomPage = id => (MENU.find(m => m.id === id) || { label: '' }).label;
 
   function buildNav() {
     $('#nav').innerHTML = MENU.map(m => m.section
       ? `<li class="nav-section">${esc(m.section)}</li>`
-      : `<li><a href="#/${m.id}" data-id="${m.id}"><span class="ico" aria-hidden="true">${m.ico}</span>${esc(m.label)}${disponible(m) ? '' : `<span class="soon">v${esc(m.version)}</span>`}</a></li>`
+      : `<li><a href="#/${m.id}" data-id="${m.id}"><span class="ico" aria-hidden="true">${m.ico}</span>${esc(m.label)}</a></li>`
     ).join('');
   }
 
@@ -70,14 +70,14 @@
       if (a.dataset.id === item.id) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
     });
+    $('#btnAide').href = '#/aide' + (item.id === 'aide' ? '' : '?page=' + item.id);
     const content = $('#content');
     // Une fenêtre de formulaire restée ouverte appartient à la page précédente : on la retire.
     $$('dialog.dialog').forEach(d => { if (d.open) d.close(); d.remove(); });
     content.innerHTML = '';
     try {
-      if (disponible(item)) PR.modules[item.id].render(content, params);
-      else renderAVenir(content, item);
-      if (item.id !== 'annees') PR.modules.annees.bandeau(content);
+      PR.modules[item.id].render(content, params);
+      if (!['annees', 'aide'].includes(item.id)) PR.modules.annees.bandeau(content);
     } catch (e) {
       console.error(e);
       content.innerHTML = `<div class="card"><h2>Erreur d'affichage</h2><p>${esc(e.message)}</p></div>`;
@@ -121,16 +121,10 @@
     demarrage = PR.synchro.demarrer({ occupe, surDonnees, surEtat: PR.modules.synchronisation.surEtat }).catch(e => { console.error(e); toast('Synchronisation indisponible : ' + e.message); });
   }
 
-  function renderAVenir(root, item) {
-    root.innerHTML = `
-      <div class="page-head"><div><h1>${esc(item.label)}</h1><p>Module prévu en version ${esc(item.version)}.</p></div></div>
-      <div class="card placeholder"><div class="empty">Ce module est en cours de développement. Voir la feuille de route dans le MANIFESTE.</div></div>`;
-  }
-
   // ----- Horloge ---------------------------------------------------------
   function tick() {
     const now = new Date();
-    $('#clockTime').textContent = pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
+    $('#clockTime').innerHTML = `${pad(now.getHours())}:${pad(now.getMinutes())}<span class="clock-sec">:${pad(now.getSeconds())}</span>`; // sans les secondes sur le téléphone, faute de place
     $('#clockDate').textContent = fmt.long.format(now);
   }
 
@@ -174,7 +168,7 @@
   /** Copie plus ancienne que les données enregistrées sur cet appareil : elle n'ouvre rien et ne change rien. */
   function refuser() {
     initTheme(); tick(); setInterval(tick, 1000);
-    ['#btnExport', '#btnImport', '#menuToggle'].forEach(s => { const b = $(s); if (b) b.hidden = true; });
+    ['#btnExport', '#btnImport', '#btnAide', '#menuToggle'].forEach(s => { const b = $(s); if (b) b.hidden = true; });
     $('#content').innerHTML = `
       <div class="page-head"><div><h1>Cette copie de l'application est ancienne</h1><p>Version ${esc(VERSION)}</p></div></div>
       <div class="card" id="copieAncienne"><p>Vos données ont été enregistrées par une version plus récente. <strong>Rien n'a été modifié.</strong></p>
@@ -199,6 +193,6 @@
   }
 
   PR.VERSION = VERSION;
-  PR.app = { route, toast, rafraichir, occupe };
+  PR.app = { route, toast, rafraichir, occupe, nomPage };
   document.addEventListener('DOMContentLoaded', init);
 })(window.PR = window.PR || {});

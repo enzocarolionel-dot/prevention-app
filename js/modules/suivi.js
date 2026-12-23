@@ -15,7 +15,7 @@
   const VUES = [['recensement', 'Recensement'], ['relances', 'À relancer'], ['feuille', 'Feuille de route'], ['bilan', 'Bilan']];
   const dateValide = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') && isoDate(parseISO(d)) === d;
   const tagAction = id => `<span class="tag tag-${esc(String(id).toLowerCase())}">${esc(id)}</span>`;
-  const dateLongue = d => parseISO(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  const dateLongue = d => fmt.jour.format(parseISO(d));
 
   function onglets(actif, nb) {
     return `<nav class="tabs" aria-label="Vues du suivi">${VUES.map(([id, l]) => `<a href="#/suivi?vue=${id}"${id === actif ? ' aria-current="page"' : ''}>${esc(l)}${id === 'relances' && nb ? ` <span class="pastille">${nb}</span>` : ''}</a>`).join('')}</nav>`;

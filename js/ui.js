@@ -11,11 +11,15 @@
   const pad = n => String(n).padStart(2, '0');
   const isoDate = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   const parseISO = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+  /** Dates en français ; le premier jour du mois s'écrit « 1er ». */
+  const format = o => { const f = new Intl.DateTimeFormat('fr-FR', o); return { format: d => f.format(d).replace(/(^|\s)1(?=\s[^\d\s])/, (m, avant) => avant + '1er') }; };
   const fmt = {
-    long: new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
-    court: new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }),
-    moisCourt: new Intl.DateTimeFormat('fr-FR', { month: 'short' }),
-    moisAnnee: new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' })
+    long: format({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+    court: format({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }),
+    jour: format({ day: 'numeric', month: 'long', year: 'numeric' }),
+    jourMois: format({ day: 'numeric', month: 'long' }),
+    moisCourt: format({ month: 'short' }),
+    moisAnnee: format({ month: 'long', year: 'numeric' })
   };
   const heure = h => (h ? h.replace(':', 'h') : '');
 
@@ -102,7 +106,7 @@
 
   /** Tableaux plus larges que l'écran : on doit pouvoir les faire défiler sans souris ni doigt. */
   function defilables(root) {
-    $$('.pa-defile, .pa-partie, .table-wrap, .planning-wrap', root).forEach(el => {
+    $$('.pa-defile, .pa-partie, .table-wrap, .planning-wrap, .imprimable', root).forEach(el => {
       if (el.scrollWidth <= el.clientWidth + 1 || $('a[href], button, input, select', el)) return;
       const t = $('h2, h3, caption', el) || $('h1', root);
       el.tabIndex = 0; el.setAttribute('role', 'region'); el.setAttribute('aria-label', (t ? t.textContent.trim() : 'Tableau') + ', à faire défiler');
