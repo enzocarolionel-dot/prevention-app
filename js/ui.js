@@ -64,15 +64,16 @@
     form.addEventListener('submit', e => {
       e.preventDefault();
       $$('[data-err]', dlg).forEach(el => { el.textContent = ''; });
-      $$('.invalid', dlg).forEach(el => el.classList.remove('invalid'));
+      $$('.invalid', dlg).forEach(el => { el.classList.remove('invalid'); el.removeAttribute('aria-invalid'); el.removeAttribute('aria-describedby'); });
       const res = opts.valider(new FormData(form), form);
       if (res && res.ok) { close(); return; }
-      const errs = (res && res.erreurs) || {};
+      const errs = (res && res.erreurs) || {}; let seule = null; // erreur sans champ à côté (liste vide)
       Object.keys(errs).forEach(k => {
         const el = $(`[data-err="${k}"]`, dlg);
-        if (el) { el.textContent = errs[k]; const f = el.parentElement.querySelector('input,select,textarea'); if (f) f.classList.add('invalid'); }
+        if (el) { el.textContent = errs[k]; const f = el.parentElement.querySelector('input,select,textarea'); if (f) { f.classList.add('invalid'); el.id = el.id || 'err-' + k; f.setAttribute('aria-invalid', 'true'); f.setAttribute('aria-describedby', el.id); } else seule = seule || el; }
       });
-      const first = $('.invalid', dlg); if (first) first.focus();
+      if (seule) seule.tabIndex = -1;
+      const first = $('.invalid', dlg) || seule; if (first) first.focus();
     });
     dlg.showModal();
     const firstInput = $('input:not([type=hidden]),select,textarea', dlg);
@@ -99,6 +100,15 @@
     });
   }
 
+  /** Tableaux plus larges que l'écran : on doit pouvoir les faire défiler sans souris ni doigt. */
+  function defilables(root) {
+    $$('.pa-defile, .pa-partie, .table-wrap, .planning-wrap', root).forEach(el => {
+      if (el.scrollWidth <= el.clientWidth + 1 || $('a[href], button, input, select', el)) return;
+      const t = $('h2, h3, caption', el) || $('h1', root);
+      el.tabIndex = 0; el.setAttribute('role', 'region'); el.setAttribute('aria-label', (t ? t.textContent.trim() : 'Tableau') + ', à faire défiler');
+    });
+  }
+
   /** Copie un texte et l'annonce ; en cas de refus du navigateur, l'affiche pour le recopier. */
   function copier(texte, message) {
     const secours = () => {
@@ -111,5 +121,5 @@
     else secours();
   }
 
-  PR.ui = { $, $$, esc, pad, isoDate, parseISO, fmt, heure, nombre, pluriel, pourcent, toast, telLink, mailLink, formDialog, confirmer, surFiltres, copier };
+  PR.ui = { $, $$, esc, pad, isoDate, parseISO, fmt, heure, nombre, pluriel, pourcent, toast, telLink, mailLink, formDialog, confirmer, surFiltres, defilables, copier };
 })(window.PR = window.PR || {});

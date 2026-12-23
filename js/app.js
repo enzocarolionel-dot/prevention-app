@@ -7,7 +7,7 @@
   'use strict';
   const { $, $$, esc, pad, fmt, toast } = PR.ui;
 
-  const VERSION = '0.8.1';
+  const VERSION = '0.9.0';
   const THEME_KEY = PR.serviceData.cle + '-theme';
 
   // ----- Menu (colonne de gauche) ----------------------------------------
@@ -82,6 +82,7 @@
       console.error(e);
       content.innerHTML = `<div class="card"><h2>Erreur d'affichage</h2><p>${esc(e.message)}</p></div>`;
     }
+    PR.ui.defilables(content);
     // Téléphone : l'onglet actif est amené à l'écran
     const onglet = $('.tabs [aria-current]', content);
     if (onglet) onglet.parentElement.scrollLeft = onglet.offsetLeft - onglet.parentElement.offsetLeft - 16;
@@ -182,6 +183,8 @@
 
   function init() {
     try { PR.store.load(); } catch (e) { if (e.code !== 'recente') throw e; refuser(); return; }
+    // Où se trouve cette copie : la page d'installation des mises à jour propose ce dossier
+    if (location.protocol === 'file:' && !PR.donnees.demo) try { localStorage.setItem(PR.store.ADRESSE_KEY, location.href.split(/[?#]/)[0]); } catch (e) { /* stockage plein : l'adresse par défaut servira */ }
     $('#appVersion').textContent = 'v' + VERSION + (PR.donnees.demo ? ' · démonstration' : '');
     identite();
     buildNav();

@@ -123,7 +123,7 @@
     const agentsById = PR.stats.indexBy(db.agents);
     const statuts = PR.stats.indexBy(db.statuts);
     const classesById = PR.stats.indexBy(db.classes);
-    const eleves = classes.reduce((n, c) => n + c.eleves, 0);
+    const eleves = classes.reduce((n, c) => n + (Number(c.eleves) || 0), 0);
     const realisees = seances.filter(s => s.statut === 'realise').length;
 
     const actionsDeClasse = id => Array.from(new Set(seances.filter(s => s.classeIds.includes(id)).map(s => s.actionId))).sort();
@@ -185,7 +185,7 @@
             <td data-label="Enseignant(e)">${esc(c.enseignant.civilite)} ${esc(c.enseignant.nom)} ${esc(c.enseignant.prenom)}</td>
             <td data-label="Téléphone">${telLink(c.enseignant.telephone)}</td>
             <td data-label="E-mail" class="ellipsis">${mailLink(c.enseignant.email)}</td>
-            <td data-label="Élèves" class="num">${c.eleves}</td>
+            <td data-label="Élèves" class="num">${esc(c.eleves)}</td>
             <td data-label="Actions">${actionsDeClasse(c.id).map(a => `<span class="tag tag-${esc(a.toLowerCase())}">${esc(a)}</span>`).join(' ') || '<span class="muted">—</span>'}</td>
             <td class="row-actions"><button class="btn btn-sm" data-edit="${esc(c.id)}">Modifier</button> <button class="btn btn-sm btn-danger-ghost" data-del="${esc(c.id)}" aria-label="Supprimer la classe ${esc(c.niveau)} ${esc(c.enseignant.nom)}">Supprimer</button></td>
           </tr>`).join('')}</tbody>

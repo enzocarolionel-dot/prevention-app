@@ -124,7 +124,7 @@
     db.classes.forEach(c => {
       classeEcole[c.id] = c.ecoleId;
       const p = parEcole[c.ecoleId]; if (!p) return;
-      p.classes += 1; p.eleves += c.eleves || 0;
+      p.classes += 1; p.eleves += Number(c.eleves) || 0;
     });
     db.seances.forEach(s => {
       const ecoleId = classeEcole[s.classeIds[0]];

@@ -1,7 +1,7 @@
 /*
  * Agents, équipes et planning — règles métier, fonctions pures (testées).
  * Un agent est « en service » un jour donné si son code planning est un horaire,
- * « P routière » ou des heures supplémentaires. Repos, congés, arrêts et formations
+ * « P routière » ou des heures supplémentaires. Repos, congés, absences et formations
  * le rendent indisponible pour une séance.
  */
 (function (PR) {
@@ -29,7 +29,7 @@
     if (HORAIRE_RE.test(c)) return 'service';
     const ref = (codes || []).find(x => x.id === c)
       || (codes || []).filter(x => c.startsWith(x.id + ' ')).sort((a, b) => b.id.length - a.id.length)[0];
-    return ref ? ref.categorie : 'inconnu';
+    return ref && CATEGORIES[ref.categorie] ? ref.categorie : 'inconnu';
   }
 
   function estDisponible(code, codes) { return CATEGORIES[categorieCode(code, codes)].disponible; }

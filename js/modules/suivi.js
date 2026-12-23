@@ -76,7 +76,7 @@
       const ex = refs.ecoles[x.classe.ecoleId], ey = refs.ecoles[y.classe.ecoleId];
       return (ex ? ex.nom : '').localeCompare(ey ? ey.nom : '', 'fr') || x.classe.niveau.localeCompare(y.classe.niveau);
     });
-    const elevesUniques = db.classes.reduce((n, c) => n + (c.eleves || 0), 0);
+    const elevesUniques = db.classes.reduce((n, c) => n + (Number(c.eleves) || 0), 0);
     return `
       <section class="grid two-cols-even">${db.actions.map(carte).join('')}</section>
       <p class="count mt">${rec.lignes.length} classes recensées · ${elevesUniques} élèves (une classe inscrite aux deux actions n'est comptée qu'une fois)${rec.sansSeance ? ` · <b class="alerte-txt">${rec.sansSeance} classe${rec.sansSeance > 1 ? 's' : ''} sans séance</b>` : ''}</p>
@@ -88,7 +88,7 @@
             <td data-label="École">${e ? `<a href="#/ecoles?id=${encodeURIComponent(e.id)}">${esc(e.nom)}</a>` : '—'}</td>
             <td data-label="Classe"><b>${esc(l.classe.niveau)}</b></td>
             <td data-label="Enseignant(e)">${esc(l.classe.enseignant.civilite + ' ' + l.classe.enseignant.nom)}</td>
-            <td data-label="Élèves" class="num">${l.classe.eleves}</td>
+            <td data-label="Élèves" class="num">${esc(l.classe.eleves)}</td>
             ${db.actions.map(a => `<td data-label="${esc(a.id)}">${etat(l, a)}</td>`).join('')}
             <td class="row-actions">${l.sansSeance ? `<span class="badge badge-off">Sans séance</span> ` : ''}${e && db.actions.some(a => !l.etats[a.id] || l.etats[a.id].etat === 'annule') ? `<a class="btn btn-sm" href="#/seances?nouveau=1&ecole=${encodeURIComponent(e.id)}">Programmer</a>` : ''}</td>
           </tr>`;
@@ -149,7 +149,7 @@
               <td data-label="Heure">${esc(heure(s.heure))}</td>
               <td data-label="École"><b>${esc(d.ecole ? d.ecole.nom : '—')}</b><div class="small">${esc(d.ecole ? d.ecole.adresse + (d.ecole.telephone ? ' · ' + d.ecole.telephone : '') : '')}</div></td>
               <td data-label="Classe(s)">${d.classes.map(c => `${esc(c.niveau)} · ${esc(c.enseignant.civilite + ' ' + c.enseignant.nom)}${c.enseignant.telephone ? ' · ' + esc(c.enseignant.telephone) : ''}`).join('<br>')}</td>
-              <td data-label="Élèves" class="num">${d.eleves}</td>
+              <td data-label="Élèves" class="num">${esc(d.eleves)}</td>
               <td data-label="Module">${esc(s.actionId)} · ${esc(mod ? mod.libelle : '')}</td>
               <td data-label="Agents">${esc(e ? e.libelle : '—')}<div class="small">${esc((s.agentIds || []).map(id => refs.agents[id] ? refs.agents[id].nom : id).join(', '))}</div></td>
               <td data-label="Observations" class="obs">${esc(s.note)}</td>
@@ -186,7 +186,7 @@
               <td data-label="Date">${esc(fmt.court.format(parseISO(s.date)))}</td>
               <td data-label="École">${esc(d.ecole ? d.ecole.nom : '—')}</td>
               <td data-label="Classe(s)">${esc(d.texteClasses)}</td>
-              <td data-label="Élèves" class="num">${d.eleves}</td>
+              <td data-label="Élèves" class="num">${esc(d.eleves)}</td>
               <td data-label="Module">${esc(s.actionId)} · ${esc(mod ? mod.libelle : '')}</td>
               <td data-label="Agents">${esc((s.agentIds || []).map(id => refs.agents[id] ? refs.agents[id].nom : id).join(', '))}</td>
             </tr>`;

@@ -2,12 +2,13 @@
  * Module Années scolaires (v0.5)
  * - Liste des années enregistrées, choix de l'année affichée
  * - Reconduction : préparer l'année suivante à partir de l'année affichée (classes, séances types, outils annuels)
+ * - Fin d'année : effacer les données personnelles d'une année terminée (v0.9)
  * Adresse : #/annees
  */
 (function (PR) {
   'use strict';
-  const { $, $$, esc, isoDate, toast, formDialog, confirmer } = PR.ui;
-  const Y = PR.annees;
+  const { $, $$, esc, isoDate, toast, formDialog, confirmer, pluriel } = PR.ui;
+  const Y = PR.annees, P = PR.protection;
 
   function afficher(annee) {
     const r = Y.basculer(PR.store.snapshot(), annee);
@@ -20,7 +21,7 @@
 
   function render(root) {
     const db = PR.store.snapshot();
-    const courante = Y.anneeDe(isoDate(new Date()));
+    const today = isoDate(new Date()), courante = Y.anneeDe(today);
     const prochaine = Y.prochaine(db);
     const recente = Y.liste(db)[0].id;
     root.innerHTML = `
@@ -31,7 +32,7 @@
           : `<span class="muted small">Pour préparer ${esc(prochaine)}, afficher d'abord ${esc(recente)}.</span>`}</div>
       </div>
       <div class="grid two-cols-even">${Y.liste(db).map(a => {
-        const eleves = a.classes.reduce((n, c) => n + (c.eleves || 0), 0);
+        const eleves = a.classes.reduce((n, c) => n + (Number(c.eleves) || 0), 0);
         const aConfirmer = a.classes.filter(c => c.aConfirmer).length;
         const nb = st => a.seances.filter(s => s.statut === st).length;
         const suppr = Y.peutSupprimer(db, a.id).ok;
@@ -42,13 +43,16 @@
             <div><b>${a.seances.length}</b><span>séances</span></div><div><b>${nb('realise')}</b><span>réalisées</span></div>
           </div>
           <p class="muted small">${nb('a_planifier')} séance${nb('a_planifier') > 1 ? 's' : ''} à planifier${aConfirmer ? ` · <b class="alerte-txt">${aConfirmer} classe${aConfirmer > 1 ? 's' : ''} à confirmer</b>` : ''}</p>
+          ${{ affichee: '<p class="muted small">Année terminée : pour effacer ses données personnelles, afficher d\'abord une autre année.</p>', effacee: '<p class="muted small">Données personnelles effacées. Les classes, les effectifs et les séances sont conservés.</p>' }[P.etat(db, a.id, today)] || ''}
           <div class="head-actions">${a.affichee ? '' : `<button class="btn" data-afficher="${esc(a.id)}">Afficher cette année</button>`}
+            ${P.etat(db, a.id, today) === 'effacable' ? `<button class="btn btn-danger-ghost" data-effacer="${esc(a.id)}">Effacer les données personnelles</button>` : ''}
             ${suppr ? `<button class="btn btn-danger-ghost" data-suppr="${esc(a.id)}">Supprimer</button>` : ''}</div>
         </section>`;
       }).join('')}</div>`;
     const b = $('#preparer', root);
     if (b) b.addEventListener('click', () => formReconduire(root, prochaine));
     $$('[data-afficher]', root).forEach(x => x.addEventListener('click', () => afficher(x.dataset.afficher)));
+    $$('[data-effacer]', root).forEach(x => x.addEventListener('click', () => effacer(x.dataset.effacer, () => render(root))));
     $$('[data-suppr]', root).forEach(x => x.addEventListener('click', () => {
       const annee = x.dataset.suppr;
       if (!confirmer('Supprimer l\'année préparée ' + annee + ' (classes copiées et séances à planifier) ? Les autres années ne changent pas.')) return;
@@ -56,6 +60,21 @@
       if (!r.ok) { toast(r.raison); return; }
       PR.store.remplacer(r.valeur); toast('Année ' + annee + ' supprimée'); render(root);
     }));
+  }
+
+  /** Fin d'année : noms, coordonnées, notes, agents et planning effacés ; classes, effectifs et séances conservés. */
+  function effacer(annee, apres) {
+    const db = PR.store.snapshot(), b = P.bilan(db, annee);
+    const parties = [b.enseignants && 'les noms et coordonnées de ' + pluriel(b.enseignants, 'enseignant'), b.notes && pluriel(b.notes, 'note'), 'les agents affectés', b.mois && 'le planning de ' + b.mois + ' mois'].filter(Boolean);
+    if (!confirmer('Effacer les données personnelles de ' + annee + ' ?\n\nSeront effacés, sur tous vos appareils : ' + parties.join(', ') + '.\nSeront conservés : les classes, les effectifs, les séances et les statistiques (sans le détail par agent).'
+      + (b.ouvertes ? '\n\nAttention : ' + pluriel(b.ouvertes, 'séance') + ' de cette année ' + (b.ouvertes > 1 ? 'ne sont pas clôturées.' : 'n\'est pas clôturée.') : '')
+      + '\n\nÀ supprimer ensuite à la main : les sauvegardes et les tableaux exportés, y compris dans le dossier « sauvegardes » de l\'application.'
+      + '\n\nC\'est définitif. Si ces noms doivent être gardés, exporter d\'abord une sauvegarde.')) return;
+    const r = P.effacer(db, annee, isoDate(new Date()));
+    if (!r.ok) { toast(r.raison); return; }
+    PR.store.remplacer(r.valeur); PR.store.oublierAnciennes();
+    toast('Données personnelles de ' + annee + ' effacées' + (b.fichiers ? ' ; ' + pluriel(b.fichiers, 'fichier') + ' de cette année en ' + (b.fichiers > 1 ? 'contiennent' : 'contient') + ' encore dans Dropbox' : ''));
+    apres();
   }
 
   function formReconduire(root, annee) {

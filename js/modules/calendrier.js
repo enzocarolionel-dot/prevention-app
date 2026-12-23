@@ -59,7 +59,7 @@
       const libVac = v && (j === v.debut || i % 7 === 0 || dt.getDate() === 1) ? `<span class="cj-vac">${esc(v.libelle)}</span>` : '';
       const libJour = vue === 'semaine' ? `${esc(JOURS[i])} <b>${dt.getDate()}</b> ${esc(fmt.moisCourt.format(dt))}` : `<b>${dt.getDate()}</b>`;
       return `<div class="${cls.join(' ')}" data-jour="${j}">
-        <button type="button" class="cj-num" data-creer="${j}" aria-label="${esc(fmt.long.format(dt))}${f ? ' (férié : ' + esc(f.libelle) + ')' : ''}${v ? ' (' + esc(v.libelle) + ')' : ''} — nouvelle séance">${libJour}</button>
+        <button type="button" class="cj-num" data-creer="${j}" aria-label="${vue === 'semaine' ? esc(JOURS[i] + ' ' + dt.getDate() + ' ' + fmt.moisCourt.format(dt)) + ' : ' : ''}${esc(fmt.long.format(dt))}${f ? ' (férié : ' + esc(f.libelle) + ')' : ''}${v ? ' (' + esc(v.libelle) + ')' : ''} — nouvelle séance">${libJour}</button>
         ${f ? `<span class="cj-ferie">${esc(f.libelle)}</span>` : ''}${libVac}
         <div class="cj-seances">${(parJour[j] || []).map(s => puce(s, vue === 'semaine')).join('')}</div>
       </div>`;

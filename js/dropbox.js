@@ -42,7 +42,7 @@
   async function echanger(cleApp, code, verifieur) {
     const d = await envoyerFormulaire('/oauth2/token', { grant_type: 'authorization_code', code: String(code).trim(), code_verifier: verifieur, client_id: cleApp });
     const accordes = String(d.scope || '').split(/\s+/), manquants = d.scope ? DROITS.filter(x => !accordes.includes(x)) : [];
-    if (manquants.length) throw Object.assign(erreur('droits', 'Autorisations manquantes : ' + manquants.join(', ') + '. Sur le site de Dropbox, onglet « Permissions », cochez-les, cliquez sur « Save changes », puis demandez un nouveau code.'), { manquants });
+    if (manquants.length) throw Object.assign(erreur('droits', 'Autorisations manquantes : ' + manquants.join(', ') + '. Sur le site de Dropbox, onglet « Autorisations » (Permissions), cochez-les, cliquez sur « Enregistrer les modifications » (Save changes), puis demandez un nouveau code.'), { manquants });
     if (!d.refresh_token) throw erreur('autorisation', 'Dropbox n\'a pas donné d\'autorisation durable.');
     return Object.assign({ cleApp, durable: d.refresh_token }, acces(d));
   }
@@ -64,7 +64,7 @@
       if (rep.ok) return rep;
       const texte = await rep.text().catch(() => ''), resume = (/"error_summary"\s*:\s*"([^"]*)"/.exec(texte) || [])[1] || texte.slice(0, 200);
       if (rep.status === 401 && !reessai && !/missing_scope/.test(resume)) { await renouveler(); return requete(url, options, true); }
-      if (/missing_scope/.test(resume)) throw Object.assign(erreur('droits', 'Il manque une autorisation dans l\'onglet « Permissions » de Dropbox.'), { manquants: DROITS });
+      if (/missing_scope/.test(resume)) throw Object.assign(erreur('droits', 'Il manque une autorisation dans l\'onglet « Autorisations » (Permissions) de Dropbox.'), { manquants: DROITS });
       if (rep.status === 401) throw erreur('autorisation', 'L\'autorisation Dropbox n\'est plus valable.');
       if (rep.status === 409) {
         if (/not_found/.test(resume)) throw erreur('absent', 'Le fichier n\'existe pas dans Dropbox.');
@@ -91,7 +91,7 @@
         const d = await corps(await requete(CONTENU + '/2/files/upload', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/octet-stream' }, arg({ path: FICHIER, mode, autorename: false, mute: true, strict_conflict: false })), body: contenu }), 'json');
         return { rev: d.rev };
       },
-      /** Téléphone perdu : annule l'autorisation, pour tous les appareils reliés avec elle. */
+      /** Annule cette autorisation, et elle seule : les autres appareils ont chacun la leur. */
       async revoquer() { await requete(API + '/2/auth/token/revoke', { method: 'POST' }); }
     };
   }

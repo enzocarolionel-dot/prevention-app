@@ -6,7 +6,7 @@
  */
 (function (PR) {
   'use strict';
-  const { $, $$, esc, isoDate, toast, confirmer } = PR.ui;
+  const { $, $$, esc, isoDate, toast, confirmer, pluriel } = PR.ui;
   const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   const TYPES = { classe_nouvelle: 'Nouvelles classes', classe_modifiee: 'Classes différentes', seance_nouvelle: 'Nouvelles séances', seance_modifiee: 'Séances différentes', mois: 'Mois différents' };
 
@@ -35,11 +35,14 @@
   }
 
   // ----- Ouverture d'un fichier (JSON ou Excel) --------------------------------
-  /** Refuse un fichier étranger avant de demander confirmation. */
+  /** Refuse un fichier étranger ou abîmé avant de demander confirmation ; rend une phrase qui décrit son contenu. */
   function verifierSauvegarde(texte) {
     let d = null;
     try { d = JSON.parse(texte); } catch (e) { throw new Error('ce fichier n\'est ni un classeur Excel (.xlsx) ni une sauvegarde de l\'application (.json)'); }
     if (!d || !Array.isArray(d.classes) || !Array.isArray(d.seances)) throw new Error('ce fichier .json n\'est pas une sauvegarde de l\'application');
+    d = PR.store.lireSauvegarde(texte);
+    const n = c => PR.annees.toutes(d, c).length, le = new Date((d.meta || {}).modifieLe || NaN);
+    return n('classes') + ' classes et ' + n('seances') + ' séances' + (isNaN(le) ? '' : ', enregistrées le ' + le.toLocaleDateString('fr-FR') + ' à ' + le.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', 'h'));
   }
 
   async function importer(file, apres) {
@@ -53,8 +56,8 @@
         return;
       }
       const texte = await file.text();
-      verifierSauvegarde(texte);
-      if (!confirmer('Remplacer toutes les données actuelles par celles de ce fichier ?' + (PR.synchro.liee() ? ' Vos autres appareils les recevront aussi.' : ''))) return;
+      const contenu = verifierSauvegarde(texte);
+      if (!confirmer('Remplacer toutes les données actuelles par celles de ce fichier (' + contenu + ') ?' + (PR.synchro.liee() ? ' Vos autres appareils les recevront aussi.' : ''))) return;
       PR.store.importJSON(texte);
       enCours = null; resultat = null;
       toast('Import réussi');
@@ -130,6 +133,28 @@
       ${annulable ? '<button class="btn" id="annulerImport">Annuler cet import</button>' : ''}</div>`;
   }
 
+  /** Données illisibles ou incohérentes, avec un lien vers la fiche à corriger. */
+  function blocControle(db) {
+    const abimees = PR.controle.structure(db), points = abimees.length ? abimees.map(texte => ({ texte, lien: '' })) : PR.controle.coherence(db), n = c => PR.annees.toutes(db, c).length;
+    return `<div class="card" id="controle"><h2>Contrôle des données</h2>
+      ${!points.length ? `<p><b class="ok-txt">✓ Tout est cohérent.</b> ${n('classes')} classes, ${n('seances')} séances, ${db.ecoles.length} écoles, ${db.agents.length} agents et ${db.planning.length} mois de planning vérifiés.</p>`
+    : `<p class="alerte-txt"><b>${points.length} point${points.length > 1 ? 's' : ''} à vérifier</b></p><ul class="list compact">${points.slice(0, 20).map(p => `<li>${p.lien ? `<a href="${esc(p.lien)}">${esc(p.texte)}</a>` : esc(p.texte)}</li>`).join('')}</ul>${points.length > 20 ? `<p class="small muted">… et ${points.length - 20} autres.</p>` : ''}`}
+      <p class="small muted">Refait à chaque ouverture de cette page. Une sauvegarde ou des données reçues qui seraient abîmées sont refusées : elles ne remplacent rien.</p></div>`;
+  }
+
+  /** Personnes citées, et ce qui peut être allégé : arrêts maladie, notes sur la santé, années terminées. */
+  function blocProtection(db) {
+    const P = PR.protection, i = P.inventaire(db), n = P.arrets(db), notes = P.notesSante(db), finies = PR.annees.liste(db).filter(a => ['effacable', 'affichee'].includes(P.etat(db, a.id, isoDate(new Date()))));
+    const an = m => m.slice(5) + '/' + m.slice(0, 4);
+    return `<div class="card" id="protection"><h2>Protection des données</h2>
+      <p>Personnes citées : <b>${pluriel(i.enseignants, 'enseignant')}</b> (nom, téléphone, e-mail), <b>${pluriel(i.agents, 'agent')}</b>${i.planningDe ? ` (planning de ${an(i.planningDe)} à ${an(i.planningA)})` : ''}${i.directions ? ` et ${pluriel(i.directions, 'direction')} d'école` : ''}. Aucun élève.</p>
+      ${n ? `<div class="a-alleger"><p><b>Arrêts maladie.</b> ${n > 0 ? `Le planning en précise ${pluriel(n, 'jour')}.` : 'Le planning peut les préciser.'} L'application a seulement besoin de savoir que l'agent est absent.</p><button class="btn btn-sm" id="dArrets">Remplacer par « Absence »</button></div>` : ''}
+      ${notes.length ? `<div class="a-alleger"><p><b>Notes sur la santé d'une personne.</b> À reformuler sans le motif, par exemple « Enseignante absente » : ${notes.slice(0, 6).map(x => `<a href="${esc(x.lien)}">${esc(x.texte)}</a>`).join(', ')}${notes.length > 6 ? ' et ' + (notes.length - 6) + ' autres' : ''}.</p></div>` : ''}
+      ${finies.length ? `<div class="a-alleger"><p><b>Année${finies.length > 1 ? 's' : ''} terminée${finies.length > 1 ? 's' : ''} : ${esc(finies.map(a => a.id).join(', '))}.</b> Les noms et coordonnées ne servent plus : ils peuvent être effacés sans toucher aux statistiques.</p><a class="btn btn-sm" href="#/annees">Ouvrir Années scolaires</a></div>` : ''}
+      ${n || notes.length || finies.length ? '' : '<p><b class="ok-txt">✓ Rien à alléger.</b></p>'}
+      <p class="small muted">Les fichiers exportés contiennent ces noms et coordonnées : les garder sur un support du service, et les supprimer quand ils ne servent plus.</p></div>`;
+  }
+
   function render(root) {
     if (enCours) { apercu(root); return; }
     const db = PR.store.snapshot(), T = PR.exportRegles.TABLEAUX;
@@ -163,18 +188,24 @@
           <p>Reprend un fichier JSON exporté par l'application (les anciennes versions sont converties automatiquement). <strong>Les données actuelles sont remplacées.</strong></p>
           <button class="btn" id="dImport">⭳ Importer un fichier JSON</button>
         </div>
+        ${blocControle(db)}
+        ${blocProtection(db)}
         ${PR.donnees.vide ? '' : `<div class="card">
           <h2>Réinitialiser</h2>
           <p>Revenir aux données initiales (programmation ${esc(PR.seed.annee)} au 11/11/2026, 42 écoles de l'annuaire). <strong>Les autres années préparées sont effacées.</strong></p>
           <button class="btn btn-danger-ghost" id="dReset">Réinitialiser</button>
         </div>`}
       </div>
-      <p class="small muted mt">Ces fichiers contiennent des noms et des coordonnées : les garder sur un support du service.</p>`;
+`;
     $('#dExport', root).addEventListener('click', exporter);
     ['#dImport', '#dExcel'].forEach(s => $(s, root).addEventListener('click', () => $('#fileImport').click()));
     const sel = $('#fExport select', root), csv = $('[data-format=csv]', root);
     sel.addEventListener('change', () => { csv.disabled = T[sel.value][1].length > 1; });
     $$('[data-format]', root).forEach(b => b.addEventListener('click', () => exporterTableau(sel.value, b.dataset.format)));
+    if ($('#dArrets', root)) $('#dArrets', root).addEventListener('click', () => {
+      if (!confirmer('Remplacer « Arrêt maladie » (AM) par « Absence » (ABS) dans le planning ? Les agents restent indisponibles ces jours-là. Votre fichier Excel n\'est pas modifié.')) return;
+      PR.store.remplacer(PR.protection.neutraliserArrets(PR.store.snapshot())); resultat = null; toast('Le planning indique maintenant « Absence »'); PR.app.route();
+    });
     const ann = $('#annulerImport', root);
     if (ann) ann.addEventListener('click', () => {
       PR.store.importJSON(resultat.avant); resultat = null; toast('Import annulé : données précédentes rétablies'); PR.app.route();

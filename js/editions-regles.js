@@ -91,7 +91,7 @@
           equipe: ((refs.equipes[seance.equipeId] || {}).libelle || '').replace(/^Prox\s+/i, '') };
       }) });
     });
-    return { ecoles, classes: numero, eleves: db.classes.reduce((n, c) => n + (c.eleves || 0), 0), parAction: db.actions.map(a => ({ id: a.id, rubrique: RUBRIQUE[a.id] || a.id, classes: rec.parAction[a.id].classes, eleves: rec.parAction[a.id].eleves })), deux };
+    return { ecoles, classes: numero, eleves: db.classes.reduce((n, c) => n + (Number(c.eleves) || 0), 0), parAction: db.actions.map(a => ({ id: a.id, rubrique: RUBRIQUE[a.id] || a.id, classes: rec.parAction[a.id].classes, eleves: rec.parAction[a.id].eleves })), deux };
   }
 
   // ----- 3. Messages de confirmation ------------------------------------------------------

@@ -13,7 +13,7 @@
   const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   const COURTS = ['janv.', 'févr.', 'mars', 'avril', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   const somme = (l, f) => l.reduce((n, x) => n + f(x), 0);
-  const effectif = c => c.eleves || 0;
+  const effectif = c => Number(c.eleves) || 0;
   const distincts = l => [...new Set(l)];
 
   function elevesSeance(seance, classesById) { return somme(seance.classeIds, id => effectif(classesById[id] || {})); }
@@ -24,7 +24,7 @@
   function synthese(db, today) {
     const classesById = indexBy(db.classes), actives = db.seances.filter(s => s.statut !== 'annule');
     const ecolesInscrites = new Set(db.classes.map(c => c.ecoleId));
-    const elevesInscrits = db.classes.reduce((n, c) => n + (c.eleves || 0), 0);
+    const elevesInscrits = db.classes.reduce((n, c) => n + effectif(c), 0);
     const realisees = db.seances.filter(s => s.statut === 'realise');
     const aVenir = db.seances
       .filter(s => s.statut === 'a_venir' && s.date && s.date >= today)

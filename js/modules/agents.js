@@ -233,8 +233,8 @@
       <div class="card planning-wrap">
         <table class="planning">
           <thead>
-            <tr><th></th>${cols.map(c => `<th colspan="${c.agents.length}" class="pl-groupe">${esc(c.equipe.libelle)}${c.equipe.groupe ? ' · ' + esc(c.equipe.groupe) : ''}</th><th class="pl-sep"></th>`).join('')}<th>Séances</th></tr>
-            <tr><th>Jour</th>${cols.map(c => c.agents.map(a => `<th class="pl-agent"><a href="#/agents?id=${encodeURIComponent(a.id)}">${esc(a.nom)}</a></th>`).join('') + '<th class="pl-sep"></th>').join('')}<th></th></tr>
+            <tr><td></td>${cols.map(c => `<th colspan="${c.agents.length}" class="pl-groupe">${esc(c.equipe.libelle)}${c.equipe.groupe ? ' · ' + esc(c.equipe.groupe) : ''}</th><td class="pl-sep"></td>`).join('')}<th>Séances</th></tr>
+            <tr><th>Jour</th>${cols.map(c => c.agents.map(a => `<th class="pl-agent"><a href="#/agents?id=${encodeURIComponent(a.id)}">${esc(a.nom)}</a></th>`).join('') + '<td class="pl-sep"></td>').join('')}<td></td></tr>
           </thead>
           <tbody>${rows}</tbody>
         </table>

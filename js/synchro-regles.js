@@ -300,16 +300,38 @@
     note: 'Note', classeIds: 'Classes', niveau: 'Niveau', eleves: 'Effectif', enseignant: 'Enseignant', nom: 'Nom', prenom: 'Prénom', civilite: 'Civilité', telephone: 'Téléphone',
     email: 'E-mail', ecoleId: 'École', type: 'Type', statut: 'Statut', secteur: 'Secteur', adresse: 'Adresse', codePostal: 'Code postal', directeur: 'Direction', notes: 'Notes',
     actif: 'Fiche active', grade: 'Grade', matricule: 'Matricule', equipeId: 'Équipe', titre: 'Titre', chemin: 'Emplacement du fichier', etat: 'État', annee: 'Année', moduleId: 'Module',
-    actionId: 'Action', aConfirmer: 'À confirmer', objet: 'Objet', fin: 'Fin du message', planningSource: 'Origine du planning'
+    actionId: 'Action', aConfirmer: 'À confirmer', objet: 'Objet', fin: 'Fin du message', planningSource: 'Origine du planning', date: 'Date', heure: 'Heure', agentIds: 'Agents',
+    agents: 'Jours', bilan: 'Observations du bilan', message: 'Message aux enseignants', adresseTelephone: 'Adresse de l\'application du téléphone', action: 'Action', annuel: 'À refaire chaque année', donneesPerso: 'Données personnelles', groupe: 'Classement'
   };
   const jourFr = iso => (iso ? iso.split('-').reverse().join('/') : '');
   const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
+  const champ = (plat, col, id, cle) => { const x = plat[col].get(id); return x ? x[cle] : id; };
+  const nomClasse = (plat, id) => { const x = plat.classes.get(id); return x ? champ(plat, 'ecoles', x.ecoleId, 'nom') + ' (' + [x.niveau, x.enseignant.nom].filter(Boolean).join(', ') + ')' : id; };
+  /** Titre d'une fiche en français : « Séance S05 du 05/01/2027 : Camus (CP, NOM) ». */
+  function titreFiche(plat, c, id) {
+    const f = (plat[c] && plat[c].get(id)) || { id };
+    if (c === 'seances') return 'Séance ' + f.id + (f.date ? ' du ' + jourFr(f.date) : '') + (f.classeIds ? ' : ' + f.classeIds.map(x => nomClasse(plat, x)).join(' + ') : '');
+    if (c === 'planning') return 'Planning de ' + MOIS[Number(id.slice(5)) - 1] + ' ' + id.slice(0, 4);
+    if (c === 'annees') return 'Année ' + id;
+    if (c === 'reglages') return 'Réglages';
+    return c === 'classes' ? 'Classe : ' + nomClasse(plat, id) : c === 'ecoles' ? 'École ' + (f.nom || f.id) : c === 'agents' ? 'Agent ' + (f.nom || f.id) : c === 'documents' ? 'Outil : ' + (f.titre || f.id) : f.libelle || f.nom || c;
+  }
+  /** Fiches changées entre deux jeux de données complets, une phrase par fiche : « Séance S05 du 05/01/2027 : Camus (CP, NOM) → note ». */
+  function detailler(avant, apres, max = 8) {
+    const a = aplatir(avant), b = aplatir(apres), l = [];
+    const champs = (x, y) => cles(x, y).filter(k => !HORS_CONTENU.includes(k) && k !== 'historique' && !egal(x[k], y[k])).map(k => (CHAMPS[k] || k).toLowerCase()).join(', ');
+    Object.keys(NOMS).forEach(c => {
+      b[c].forEach((x, id) => { const y = a[c].get(id); if (!y) l.push(titreFiche(b, c, id) + ' → ajout'); else if (x !== y && !memeContenu(x, y)) l.push(titreFiche(b, c, id) + ' → ' + (champs(y, x) || 'historique')); });
+      a[c].forEach((x, id) => { if (!b[c].has(id)) l.push(titreFiche(a, c, id) + ' → suppression'); });
+    });
+    return l.length > max ? l.slice(0, max).concat('… et ' + (l.length - max) + ' autres') : l;
+  }
+
   /** Décrit un conflit en français : { objet, champ, valeur, autre }. */
   function decrire(conflit, db) {
-    const plat = aplatir(db), c = conflit.collection, f = (plat[c] && plat[c].get(conflit.id)) || { id: conflit.id };
-    const nomDe = (col, id, cle) => { const x = plat[col].get(id); return x ? x[cle] : id; };
-    const classe = id => { const x = plat.classes.get(id); return x ? nomDe('ecoles', x.ecoleId, 'nom') + ' (' + x.niveau + ', ' + x.enseignant.nom + ')' : id; };
+    const plat = aplatir(db), c = conflit.collection;
+    const nomDe = (col, id, cle) => champ(plat, col, id, cle), classe = id => nomClasse(plat, id);
     const texte = (v, cle) => {
       if (v == null || v === '') return '(vide)';
       if (cle === 'classeIds') return v.map(classe).join(' + ');
@@ -330,16 +352,11 @@
       const lister = n => differents.slice(0, 6).map(x => (x[0] + 1) + ' : ' + (x[n] || '(vide)')).join(' ; ') + (differents.length > 6 ? ' ; …' : '');
       return { objet: 'Planning de ' + nomDe('agents', agent, 'nom') + ', ' + MOIS[Number(m) - 1] + ' ' + y, champ: differents.length > 1 ? differents.length + ' jours' : '1 jour', valeur: lister(1), autre: lister(2) };
     }
-    const objet = c === 'seances' ? 'Séance ' + f.id + (f.date ? ' du ' + jourFr(f.date) : '') + (f.classeIds ? ' : ' + f.classeIds.map(classe).join(' + ') : '')
-      : c === 'classes' ? 'Classe : ' + classe(conflit.id) : c === 'ecoles' ? 'École ' + (f.nom || f.id) : c === 'agents' ? 'Agent ' + (f.nom || f.id)
-        : c === 'documents' ? 'Outil : ' + (f.titre || f.id) : c === 'reglages' ? (conflit.chemin[0] === 'bilan' ? 'Bilan ' + (conflit.chemin[1] || '') : 'Message aux enseignants') : (f.libelle || f.nom || c);
-    if (conflit.bloc) {
-      const champ = conflit.bloc.includes('date') ? 'Date et statut' : conflit.bloc.includes('equipeId') ? 'Équipe et agents' : 'Action et module';
-      return { objet, champ, valeur: bloc(conflit.valeur), autre: bloc(conflit.autre) };
-    }
+    const objet = c === 'reglages' ? (conflit.chemin[0] === 'bilan' ? 'Bilan ' + (conflit.chemin[1] || '') : 'Message aux enseignants') : titreFiche(plat, c, conflit.id);
+    if (conflit.bloc) return { objet, champ: conflit.bloc.includes('date') ? 'Date et statut' : conflit.bloc.includes('equipeId') ? 'Équipe et agents' : 'Action et module', valeur: bloc(conflit.valeur), autre: bloc(conflit.autre) };
     const cle = conflit.chemin[conflit.chemin.length - 1];
     return { objet, champ: c === 'reglages' && conflit.chemin[0] === 'bilan' ? 'Observations' : (conflit.chemin.length > 1 && conflit.chemin[0] === 'enseignant' ? 'Enseignant, ' + (CHAMPS[cle] || cle).toLowerCase() : CHAMPS[cle] || cle), valeur: texte(conflit.valeur, cle), autre: texte(conflit.autre, cle) };
   }
 
-  PR.synchroRegles = { egal, memeContenu, aplatir, reconstruire, estVide, estampiller, comparer, fusionner, adopter, reprendreAutre, resumer, decrire, numerotee };
+  PR.synchroRegles = { egal, memeContenu, aplatir, reconstruire, estVide, estampiller, comparer, fusionner, adopter, reprendreAutre, resumer, detailler, decrire, numerotee };
 })(typeof window !== 'undefined' ? (window.PR = window.PR || {}) : (globalThis.PR = globalThis.PR || {}));

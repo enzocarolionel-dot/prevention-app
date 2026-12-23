@@ -246,7 +246,7 @@
       const classes = db.classes.filter(c => c.ecoleId === eid)
         .sort((a, b) => PR.referentiel.NIVEAUX.indexOf(PR.referentiel.niveauxDe(a)[0]) - PR.referentiel.NIVEAUX.indexOf(PR.referentiel.niveauxDe(b)[0]) || a.enseignant.nom.localeCompare(b.enseignant.nom, 'fr'));
       $('#s-classes', dlg).innerHTML = !eid ? '<span class="muted small">Choisir d\'abord une école.</span>'
-        : classes.length ? classes.map(c => `<label class="chip"><input type="checkbox" name="classe" value="${esc(c.id)}"${choisisClasses.has(c.id) ? ' checked' : ''}><span>${esc(c.niveau)} · ${esc(c.enseignant.civilite + ' ' + c.enseignant.nom)} (${c.eleves})</span></label>`).join('')
+        : classes.length ? classes.map(c => `<label class="chip"><input type="checkbox" name="classe" value="${esc(c.id)}"${choisisClasses.has(c.id) ? ' checked' : ''}><span>${esc(c.niveau)} · ${esc(c.enseignant.civilite + ' ' + c.enseignant.nom)} (${esc(c.eleves)})</span></label>`).join('')
         : '<span class="muted small">Aucune classe enregistrée : l\'ajouter depuis la fiche école.</span>';
     };
     const dessinerModules = () => {

@@ -1,7 +1,8 @@
 /*
  * Module Synchronisation (v0.8)
  * - Mise en route en trois étapes : clé Dropbox, autorisation, mot de passe ; sur le téléphone : code QR puis mot de passe
- * - État des échanges, modifications à vérifier, copies de sécurité, code QR pour relier un téléphone
+ * - État des échanges (détail de chaque passage), modifications à vérifier, copies de sécurité
+ * - Téléphones : chacun a sa propre autorisation, donnée par un code QR et coupée séparément (v0.9)
  * - Pastille d'état dans la barre du haut et dans le menu
  * Le moteur est dans js/synchro.js ; cette page ne fait qu'afficher et transmettre.
  */
@@ -11,7 +12,7 @@
   const S = PR.synchro, C = PR.chiffrement;
   const DUREE_CODE = 180000; // le code QR disparaît au bout de 3 minutes
 
-  let erreur = '', oubli = false, choix = null, motDePasse = '', codeVisible = false, minuterieCode = null, travail = false, volet = '';
+  let erreur = '', oubli = false, choix = null, motDePasse = '', codeVisible = '', minuterieCode = null, travail = false, volet = '';
   const tel = () => S.appareil() === 'téléphone';
   const ici = () => (tel() ? 'ce téléphone' : 'cet ordinateur');
   const quand = iso => {
@@ -94,7 +95,7 @@
     if (etape === 'choix') return messageErreur() + pageChoix(choix.distant, choix.local);
     const qr = PR.donnees.vide && etape === 'debut' && volet !== 'sansqr';
     if (qr) return messageErreur() + `<div class="card"><h2>Relier ${ici()}</h2>
-        <ol class="etapes-simples"><li>Sur l'ordinateur, ouvrez l'application, puis <b>Synchronisation</b>.</li><li>Dans « Relier un téléphone », cliquez sur <b>Afficher le code</b>.</li><li>Visez ce code avec l'<b>appareil photo</b> de ce téléphone et ouvrez le lien proposé.</li></ol>
+        <ol class="etapes-simples"><li>Sur l'ordinateur, ouvrez l'application, puis <b>Synchronisation</b>.</li><li>Cliquez sur <b>Relier un téléphone</b> et suivez les deux étapes, jusqu'au carré noir et blanc.</li><li>Visez ce carré avec l'<b>appareil photo</b> de ce téléphone, <b>sans prendre de photo</b>, et touchez le lien qui apparaît.</li></ol>
         <p class="small muted">Vous n'avez pas encore réglé la synchronisation sur l'ordinateur ? Commencez par lui.</p>
         <button class="btn btn-sm" id="sansQr">Je ne peux pas scanner le code</button></div>`;
     const seul = PR.donnees.vide && etape === 'motdepasse';
@@ -105,20 +106,23 @@
       ${etapeCarte(seul ? '' : 3, 'Mot de passe de synchronisation', etape === 'motdepasse', false, l ? formMotDePasse(l.existe && !oubli) : '')}</ol>
       ${etape !== 'debut' ? '<button class="btn btn-sm" id="recommencer">Recommencer depuis le début</button>' : ''}`;
   }
+  /** Le site de Dropbox s'affiche en français ou en anglais : les deux noms sont donnés. */
+  const enDeuxLangues = (fr, en) => `<b>${esc(fr)}</b> <span class="muted">(${esc(en)})</span>`;
   const formCle = () => `<ol class="etapes-simples">
-      ${PR.donnees.vide ? '<li>Sur l\'ordinateur, la clé est visible dans <b>Synchronisation › Réglages</b>.</li>' : `<li>Ouvrez <a href="https://www.dropbox.com/developers/console/apps" target="_blank" rel="noopener noreferrer">la page des applications Dropbox</a> (en anglais), connectez-vous à votre compte et cliquez sur <b>Create app</b>.</li>
-      <li>Choisissez <b>Scoped access</b>, puis <b>App folder</b> : l'application n'aura accès qu'à son propre dossier, pas à vos autres fichiers.</li>
-      <li>Donnez un nom, par exemple <b>${esc(nomPropose())}</b>, acceptez les conditions si une case apparaît, et validez avec <b>Create app</b>.</li>
-      <li>Onglet <b>Permissions</b> : cochez <b>files.metadata.read</b>, <b>files.content.write</b> et <b>files.content.read</b>, puis cliquez sur <b>Save changes</b>, en haut à droite.</li>
-      <li>Onglet <b>Settings</b> : copiez l'<b>App key</b> et collez-la ici. Laissez les autres réglages tels quels.</li>`}</ol>
-    <form id="formCle" class="sync-form"><label for="s-cle">App key</label><input id="s-cle" name="cle" value="${esc(S.cleApp())}" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="15 lettres et chiffres">
+      ${PR.donnees.vide ? '<li>Sur l\'ordinateur, la clé est visible dans <b>Synchronisation › Réglages</b>.</li>' : `<li>Ouvrez <a href="https://www.dropbox.com/developers/console/apps" target="_blank" rel="noopener noreferrer">la page des applications Dropbox</a>, connectez-vous à votre compte et cliquez sur ${enDeuxLangues('Créer une application', 'Create app')}.</li>
+      <li>Choisissez ${enDeuxLangues('Accès à portée limitée', 'Scoped access')}, puis ${enDeuxLangues('Dossier de l\'application', 'App folder')} : l'application n'aura accès qu'à son propre dossier, pas à vos autres fichiers.</li>
+      <li>Donnez un nom, par exemple <b>${esc(nomPropose())}</b>, acceptez les conditions si une case apparaît, et validez avec ${enDeuxLangues('Créer une application', 'Create app')}.</li>
+      <li>Onglet ${enDeuxLangues('Autorisations', 'Permissions')} : cochez <b>files.content.write</b> et <b>files.content.read</b>. La case <b>files.metadata.read</b> se coche en général toute seule : sinon, cochez-la aussi. Puis cliquez sur ${enDeuxLangues('Enregistrer les modifications', 'Save changes')}.</li>
+      <li>Onglet ${enDeuxLangues('Paramètres', 'Settings')} : copiez la ${enDeuxLangues('Clé de l\'application', 'App key')} et collez-la ici. Laissez les autres réglages tels quels ; « En développement » est normal.</li>`}</ol>
+    <form id="formCle" class="sync-form"><label for="s-cle">Clé de l'application (App key)</label><input id="s-cle" name="cle" value="${esc(S.cleApp())}" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="15 lettres et chiffres">
       <button class="btn btn-primary">Continuer</button></form>
-    <p class="small muted">Ne copiez pas l'« App secret » : l'application n'en a pas besoin.</p>`;
+    <p class="small muted">Ne copiez pas le « Code secret de l'application » (App secret) : il ne sert pas ici.</p>`;
   let propose = '';
   const nomPropose = () => propose || (propose = 'prevention-' + (1000 + C.aleatoire(2).reduce((n, x) => n * 256 + x, 0) % 9000));
-  const formCode = l => `<ol class="etapes-simples"><li>Ouvrez Dropbox avec ce bouton : <a class="btn btn-primary btn-sm" href="${esc(l.adresse)}" target="_blank" rel="noopener noreferrer">Ouvrir Dropbox</a></li>
-      <li>Connectez-vous si besoin, puis acceptez la demande.</li><li>Dropbox affiche un code : copiez-le et collez-le ici.</li></ol>
-    <form id="formCode" class="sync-form"><label for="s-code">Code donné par Dropbox</label><input id="s-code" name="code" autocomplete="off" autocapitalize="none" spellcheck="false"><button class="btn btn-primary">Valider le code</button></form>`;
+  /** Aller chercher un code sur le site de Dropbox, pour cet appareil ou pour un téléphone. */
+  const formCode = (l, libelle = 'Valider le code') => `<ol class="etapes-simples"><li>Ouvrez Dropbox avec ce bouton : <a class="btn btn-primary btn-sm" href="${esc(l.adresse)}" target="_blank" rel="noopener noreferrer">Ouvrir Dropbox</a></li>
+      <li>Connectez-vous si besoin, cliquez sur <b>Continuer</b> si Dropbox le propose, puis sur <b>Autoriser</b>.</li><li>Dropbox affiche un code : copiez-le et collez-le ici.</li></ol>
+    <form id="formCode" class="sync-form"><label for="s-code">Code donné par Dropbox</label><input id="s-code" name="code" autocomplete="off" autocapitalize="none" spellcheck="false"><button class="btn btn-primary">${libelle}</button></form>`;
   const boutonOubli = '<button class="btn btn-sm" id="oubli">Mot de passe oublié</button>';
   const texteOubli = () => `<p class="banner banner-warn">Choisissez un nouveau mot de passe : le fichier de Dropbox sera remplacé par les données de ${ici()}, et vos autres appareils demanderont ce nouveau mot de passe.</p>`;
   const formMotDePasse = existe => (existe
@@ -139,7 +143,7 @@
     b('#oubli', () => { oubli = true; erreur = ''; redessiner(); });
     f('#formCle', fd => faire(async () => {
       const cle = String(fd.get('cle')).trim();
-      if (!PR.dropbox.cleValide(cle)) throw C.erreur('saisie', 'Cette clé ne ressemble pas à une « App key » : 15 lettres minuscules et chiffres environ.');
+      if (!PR.dropbox.cleValide(cle)) throw C.erreur('saisie', 'Cela ne ressemble pas à la « Clé de l\'application » (App key) : 15 lettres minuscules et chiffres environ.');
       await S.demander(cle);
     }));
     f('#formCode', fd => faire(async () => { if (!String(fd.get('code')).trim()) throw C.erreur('saisie', 'Coller le code affiché par Dropbox.'); await S.validerCode(fd.get('code')); }));
@@ -194,35 +198,40 @@
     if (v === 'erreurformat') return messageErreur() + `<div class="card"><h2>Fichier illisible</h2><p>Le fichier déposé dans Dropbox est abîmé ou a été remplacé. Vos données de ${ici()} sont intactes.</p>
       <button class="btn btn-primary" data-garder="appareil">Le remplacer par les données de ${ici()}</button></div>`;
     if (v !== 'normale') return messageErreur() + `<div class="card"><h2>${e.code === 'droits' ? 'Autorisations manquantes' : 'Autorisation à refaire'}</h2><p>${esc(e.message)}
-      ${e.code === 'droits' ? 'Cochez-les sur le site de Dropbox (onglet Permissions, puis Save changes), et reliez de nouveau cet appareil.' : 'Elle a été annulée ou a expiré : reliez de nouveau cet appareil.'} Vos données de ${ici()} sont intactes.</p>
+      ${e.code === 'droits' ? 'Cochez-les sur le site de Dropbox (onglet « Autorisations », puis « Enregistrer les modifications »), et reliez de nouveau cet appareil.' : 'Elle a été annulée ou a expiré : reliez de nouveau cet appareil.'} Vos données de ${ici()} sont intactes.</p>
       <button class="btn btn-primary" id="relierDeNouveau">Relier de nouveau</button></div>`;
     return messageErreur() + installation() + `<div class="card sync-etat" id="syncEtat">${blocEtat(e)}</div>
       <div id="syncConflits"></div>
       ${tel() ? '' : blocTelephone()}
       <div class="grid two-cols-even"><div class="card"><h2>Derniers échanges</h2><div id="syncJournal"></div></div>
-        <div class="card"><h2>Copies de sécurité</h2><p class="small muted">Une copie par jour, avant la première réception, gardée deux semaines sur ${ici()}.</p><div id="syncCopies"></div></div></div>
+        <div class="card"><h2>Copies de sécurité</h2><p class="small muted">Une copie par jour d'échange, avant la première réception. Les 14 dernières sont gardées sur ${ici()}.</p><div id="syncCopies"></div></div></div>
       ${reglages()}`;
   }
   /** Proposée sur le téléphone tant que l'application n'est pas sur l'écran d'accueil. */
   const installation = () => (PR.installation && PR.installation.proposable() ? `<div class="card sync-installer"><h2>Installer sur l'écran d'accueil</h2><p>L'application s'ouvrira comme les autres, même sans réseau.</p>
       ${PR.installation.directe() ? '<button class="btn btn-primary" id="installer">Installer</button>' : '<p>Dans Chrome : menu <b>⋮</b>, puis <b>Ajouter à l\'écran d\'accueil</b>, puis <b>Installer</b>.</p>'}</div>` : '');
 
+  /** Autorisations données à des téléphones : chacune se coupe séparément. */
+  const listeTelephones = () => (!S.telephones().length ? '' : `<h3 class="mt">Téléphones autorisés</h3><ul class="list compact" id="telephones">${S.telephones().map(t => `<li class="sync-copie"><span>Autorisé ${esc(quand(t.le))}</span><span class="sync-actions"><button class="btn btn-sm" data-code="${esc(t.id)}">Revoir le code</button><button class="btn btn-sm btn-danger-ghost" data-couper="${esc(t.id)}">Couper son accès</button></span></li>`).join('')}</ul>`);
   const adresseTel = () => ((PR.store.snapshot().reglages || {}).adresseTelephone || PR.serviceData.adresseTelephone || '');
   function blocTelephone() {
     const a = adresseTel();
     return `<div class="card" id="blocTel"><h2>Relier un téléphone</h2>
-      ${codeVisible ? `<div class="sync-qr">${PR.qr.svg(S.lienTelephone(a), 'Code à scanner avec le téléphone')}<div><ol class="etapes-simples"><li>Ouvrez l'<b>appareil photo</b> du téléphone et visez ce code.</li><li>Touchez le lien proposé.</li><li>Tapez votre mot de passe de synchronisation.</li></ol>
-          <p class="small muted">Ce code disparaît au bout de 3 minutes. Il donne accès au fichier chiffré : ne l'envoyez à personne.</p><button class="btn" id="masquerCode">Masquer le code</button></div></div>`
-    : `<p>Un code s'affiche ici ; l'appareil photo du téléphone fait le reste.</p><button class="btn btn-primary" id="afficherCode"${a ? '' : ' disabled'}>Afficher le code</button>`}
+      ${codeVisible && S.lienTelephone(a, codeVisible) ? `<div class="sync-qr">${PR.qr.svg(S.lienTelephone(a, codeVisible), 'Code à viser avec le téléphone')}<div><ol class="etapes-simples"><li>Ouvrez l'<b>appareil photo</b> du téléphone.</li><li>Visez ce carré noir et blanc, <b>sans prendre de photo</b> : un lien apparaît au bout d'une ou deux secondes.</li><li>Touchez ce lien, puis tapez votre mot de passe de synchronisation.</li></ol>
+          <p class="small muted">Ce code disparaît au bout de 3 minutes. Il donne accès au fichier chiffré : ne le photographiez pas et ne l'envoyez à personne.</p>
+          <div class="sync-actions"><button class="btn" id="masquerCode">Masquer le code</button><button class="btn btn-danger-ghost" data-couper="${esc(codeVisible)}">Annuler ce code</button></div></div></div>`
+    : S.demandeTelephone() ? `<p>Le téléphone reçoit sa propre autorisation : vous pourrez l'annuler sans toucher à l'ordinateur.</p>${formCode({ adresse: S.demandeTelephone() }, 'Afficher le code à viser')}<button class="btn btn-sm" id="abandonTel">Annuler</button>`
+      : `<p>Deux étapes : une autorisation sur le site de Dropbox, puis un code à viser avec l'appareil photo du téléphone.</p><button class="btn btn-primary" id="relierTel"${a ? '' : ' disabled'}>Relier un téléphone</button>${listeTelephones()}`}
       <details${a ? '' : ' open'}><summary class="small">Adresse de l'application du téléphone</summary><form id="formAdresse" class="sync-form"><input type="url" name="adresse" aria-label="Adresse de l'application du téléphone" value="${esc(a)}" placeholder="https://…"><button class="btn btn-sm">Enregistrer</button></form></details></div>`;
   }
   const reglages = () => `<details class="card" id="syncReglages"${volet === 'reglages' ? ' open' : ''}><summary>Réglages</summary>
-      <dl class="fiche mt"><dt>Appareil</dt><dd>${tel() ? 'Téléphone' : 'Ordinateur'}</dd><dt>App key</dt><dd><code>${esc(S.cleApp())}</code></dd><dt>Fichier</dt><dd>${esc(PR.dropbox.FICHIER.slice(1))}, dans le dossier de l'application (« Applications » ou « Apps » dans votre Dropbox)</dd></dl>
+      <dl class="fiche mt"><dt>Appareil</dt><dd>${tel() ? 'Téléphone' : 'Ordinateur'}</dd><dt>Clé de l'application</dt><dd><code>${esc(S.cleApp())}</code></dd><dt>Fichier</dt><dd>${esc(PR.dropbox.FICHIER.slice(1))}, dans le dossier de l'application (« Applications » ou « Apps » dans votre Dropbox)</dd></dl>
       <h3 class="mt">Changer le mot de passe</h3><form id="formChanger" class="sync-form"><label for="s-n1">Nouveau mot de passe</label>${champMdp('s-n1', 'n1', 'new-password')}<label for="s-n2">Le même, une seconde fois</label>${champMdp('s-n2', 'n2', 'new-password')}
         <div class="sync-actions"><button class="btn">Changer</button><button type="button" class="btn" data-proposer>Proposer un mot de passe</button></div></form>
       <p class="small muted">Il sera demandé une fois sur vos autres appareils.</p>
       ${PR.donnees.vide ? `<h3 class="mt">Rendre ou changer de téléphone</h3><p class="small">Efface les données et la liaison de ce téléphone. Celles de l'ordinateur ne changent pas.</p><button class="btn btn-danger-ghost" id="effacer">Effacer ce téléphone</button>`
-    : `<h3 class="mt">Téléphone perdu ou volé</h3><p class="small">Coupe l'accès à Dropbox pour tous les appareils : le téléphone ne recevra plus rien. Vous relierez ensuite cet ordinateur de nouveau (deux minutes). Les données déjà reçues restent sur le téléphone : effacez-le aussi à distance, depuis votre compte Google.</p><button class="btn btn-danger-ghost" id="revoquer">Couper l'accès</button>
+    : `<h3 class="mt">Téléphone perdu ou volé</h3><p class="small">${S.telephones().length ? 'Dans « Téléphones autorisés », plus haut, cliquez sur <b>Couper son accès</b> : il ne recevra plus rien et cet ordinateur reste relié.' : 'Coupez tous les accès : le téléphone ne recevra plus rien.'} Les données déjà reçues restent sur le téléphone : effacez-le aussi à distance, depuis votre compte Google.</p>
+      <p class="small">Un téléphone relié avant la version 0.9 partage l'autorisation de cet ordinateur. Pour lui, il faut couper tous les accès, puis relier cet ordinateur de nouveau (deux minutes).</p><button class="btn btn-danger-ghost" id="revoquer">Couper tous les accès</button>
       <h3 class="mt">Arrêter la synchronisation</h3><p class="small">Cet ordinateur garde ses données et n'échange plus.</p><button class="btn btn-danger-ghost" id="delier">Délier cet ordinateur</button>`}</details>`;
 
   function brancherLiee(root, v) {
@@ -231,18 +240,28 @@
     b('#oubli', () => { oubli = true; erreur = ''; redessiner(); });
     if (v === 'normale') { brancherEtat($('#syncEtat', root)); listerJournal(); listerCopies(); }
     const r = $('#syncReglages', root); if (r) r.addEventListener('toggle', () => { volet = r.open ? 'reglages' : ''; });
-    b('#afficherCode', () => { codeVisible = true; clearTimeout(minuterieCode); minuterieCode = setTimeout(masquerCode, DUREE_CODE); redessiner(); $('#blocTel').scrollIntoView({ block: 'nearest' }); });
+    const montrerCode = id => { codeVisible = id; clearTimeout(minuterieCode); minuterieCode = setTimeout(masquerCode, DUREE_CODE); };
+    const voirBloc = () => { const x = $('#blocTel'); if (x) x.scrollIntoView({ block: 'nearest' }); };
+    b('#relierTel', () => faire(S.demanderTelephone).then(voirBloc));
+    b('#abandonTel', () => faire(S.abandonnerTelephone));
+    f('#formCode', fd => faire(async () => { if (!String(fd.get('code')).trim()) throw C.erreur('saisie', 'Coller le code affiché par Dropbox.'); montrerCode(await S.validerCodeTelephone(fd.get('code'))); }).then(voirBloc));
+    $$('[data-code]', root).forEach(x => x.addEventListener('click', () => { montrerCode(x.dataset.code); redessiner(); voirBloc(); }));
+    $$('[data-couper]', root).forEach(x => x.addEventListener('click', () => {
+      const code = !!codeVisible;
+      if (!confirmer((code ? 'Annuler ce code' : 'Couper l\'accès de ce téléphone') + ' ? Un téléphone relié avec lui ne recevra plus rien. Cet ordinateur reste relié.')) return;
+      faire(async () => { await S.couperTelephone(x.dataset.couper); clearTimeout(minuterieCode); codeVisible = ''; toast(code ? 'Code annulé' : 'Accès de ce téléphone coupé'); });
+    }));
     b('#masquerCode', masquerCode);
     b('#installer', () => PR.installation.installer().then(redessiner));
     // Sur l'ordinateur, la clé est connue : on arrive directement à l'autorisation
     const refaire = async fn => { const cle = S.cleApp(); await fn(); if (!PR.donnees.vide && cle) await S.demander(cle); };
     b('#relierDeNouveau', () => faire(() => refaire(() => S.delier(false))));
-    b('#revoquer', () => { if (confirmer('Couper l\'accès à Dropbox pour tous les appareils ?')) faire(async () => { await refaire(S.revoquer); toast('Accès coupé'); }); });
+    b('#revoquer', () => { if (confirmer('Couper l\'accès à Dropbox pour tous les téléphones et pour cet ordinateur ?')) faire(async () => { await refaire(S.revoquer); toast('Accès coupés'); }); });
     b('#delier', () => { if (confirmer('Arrêter la synchronisation sur cet ordinateur ? Ses données sont conservées.')) faire(() => S.delier(false)); });
     b('#effacer', () => { const reste = ['attente', 'horsligne', 'erreur'].includes(S.etat().phase) ? ' Attention : des changements n\'ont pas encore été envoyés, ils seront perdus.' : ''; if (confirmer('Effacer toutes les données de ce téléphone ?' + reste)) faire(async () => { await S.delier(true); volet = ''; toast('Téléphone effacé'); }); });
     f('#formAdresse', fd => {
       const a = String(fd.get('adresse')).trim();
-      if (a && !/^https:\/\/[\w.-]+\//.test(a)) { erreur = 'Adresse attendue : https://…/'; redessiner(); return; }
+      if (a && !PR.controle.adresseSure(a)) { erreur = 'Adresse attendue : https://…/'; redessiner(); return; }
       const db = PR.store.snapshot(), reglages = Object.assign({}, db.reglages, { adresseTelephone: a }); if (!a) delete reglages.adresseTelephone;
       PR.store.remplacer(Object.assign({}, db, { reglages })); toast('Adresse enregistrée'); redessiner();
     });
@@ -254,7 +273,10 @@
     brancherMdp(root);
     brancherChoix(root, garder => faire(() => S.choisir(garder)));
   }
-  function masquerCode() { clearTimeout(minuterieCode); codeVisible = false; redessiner(); }
+  function masquerCode() { clearTimeout(minuterieCode); codeVisible = ''; redessiner(); }
+
+  /** « Reçu : 2 séances », avec la liste des fiches à déplier. */
+  const passage = (mot, quoi, detail) => (!quoi ? '' : detail && detail.length ? `<details class="passage"><summary>${mot} : ${esc(quoi)}</summary><ul>${detail.map(d => `<li>${esc(d)}</li>`).join('')}</ul></details>` : `<div>${mot} : ${esc(quoi)}</div>`);
 
   async function listerJournal() {
     const j = await S.journal(), c = $('#syncConflits'), l = $('#syncJournal');
@@ -265,7 +287,7 @@
         <div class="sync-actions"><button class="btn btn-sm btn-primary" data-ok="${esc(x.id)}">C'est bon</button><button class="btn btn-sm" data-autre="${esc(x.id)}">Prendre l'autre</button></div></li>`).join('')}</ul></div>`;
     $$('[data-ok]', c).forEach(b => b.addEventListener('click', () => S.trancher(b.dataset.ok, false).then(listerJournal)));
     $$('[data-autre]', c).forEach(b => b.addEventListener('click', () => S.trancher(b.dataset.autre, true).then(ok => { toast(ok ? 'Autre valeur reprise' : 'Cette fiche n\'existe plus'); return ok ? null : S.trancher(b.dataset.autre, false); }).then(listerJournal)));
-    l.innerHTML = !autres.length ? '<p class="muted small">Aucun échange pour le moment.</p>' : `<ul class="list compact">${autres.map(x => `<li><span class="small muted">${esc(quand(x.le))}</span><br>${x.info ? esc(x.info) : [x.recu && 'Reçu : ' + esc(x.recu), x.envoye && 'Envoyé : ' + esc(x.envoye)].filter(Boolean).join(' · ')}</li>`).join('')}</ul>`;
+    l.innerHTML = !autres.length ? '<p class="muted small">Aucun échange pour le moment.</p>' : `<ul class="list compact">${autres.map(x => `<li><span class="small muted">${esc(quand(x.le))}</span><br>${x.info ? esc(x.info) : [passage('Reçu', x.recu, x.detailRecu), passage('Envoyé', x.envoye, x.detailEnvoye)].filter(Boolean).join('')}</li>`).join('')}</ul>`;
   }
   async function listerCopies() {
     const l = await S.copies(), z = $('#syncCopies');

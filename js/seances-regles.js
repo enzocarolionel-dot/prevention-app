@@ -65,7 +65,7 @@
 
     // Date et heure
     if (date) {
-      if (!DATE_RE.test(date) || isNaN(Date.parse(date))) erreurs.date = 'Date invalide.';
+      if (!DATE_RE.test(date) || isNaN(Date.parse(date)) || new Date(date + 'T12:00:00Z').toISOString().slice(0, 10) !== date) erreurs.date = 'Date invalide.';
       else if (C.estWeekEnd(date)) erreurs.date = 'Les séances ont lieu en semaine (pas le samedi ni le dimanche).';
       else if (C.ferie(date)) erreurs.date = 'Jour férié : ' + C.ferie(date).libelle + '.';
       else {
@@ -175,7 +175,7 @@
     const ecole = classes[0] ? refs.ecoles[classes[0].ecoleId] : null;
     return {
       ecole, classes,
-      eleves: classes.reduce((n, c) => n + (c.eleves || 0), 0),
+      eleves: classes.reduce((n, c) => n + (Number(c.eleves) || 0), 0),
       texteClasses: classes.map(c => c.niveau + ' ' + c.enseignant.civilite + ' ' + c.enseignant.nom).join(' + ')
     };
   }
@@ -234,7 +234,7 @@
       lignes.forEach(l => {
         const e = l.etats[a.id]; if (!e) return;
         t[e.etat] += 1;
-        if (e.etat !== 'annule') { t.classes += 1; t.eleves += l.classe.eleves || 0; }
+        if (e.etat !== 'annule') { t.classes += 1; t.eleves += Number(l.classe.eleves) || 0; }
       });
       parAction[a.id] = t;
     });

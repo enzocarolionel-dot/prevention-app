@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self' https://api.dropboxapi.com https://content.dropboxapi.com">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.dropboxapi.com https://content.dropboxapi.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
   <title>Prévention</title>
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#0b2a5b">
@@ -62,7 +63,9 @@
   <script src="js/seances-regles.js"></script>
   <script src="js/documents-regles.js"></script>
   <script src="js/annees-regles.js"></script>
+  <script src="js/protection-regles.js"></script>
   <script src="js/synchro-regles.js"></script>
+  <script src="js/controle.js"></script>
   <script src="js/editions-regles.js"></script>
   <script src="js/xlsx.js"></script>
   <script src="js/import-regles.js"></script>

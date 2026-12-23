@@ -353,9 +353,10 @@
   /** Retourne { propositions: [un mois], erreurs, identiques (mois) } ; proposition : { id, titre, details[], changements: [[agentId, iso, code]] }. */
   function analyserPlanning(classeur, db) {
     const A = PR.agentsRegles, propositions = [], erreurs = [], inconnus = new Set(), sansColonne = new Map(); let identiques = 0;
-    const vus = new Set();
+    const vus = new Set(), effaces = [];
     classeur.feuilles.forEach(f => {
       const id = moisDeFeuille(f); if (!id) return;
+      if (PR.protection.moisEfface(db, id)) { effaces.push(f.nom); return; }
       const il = f.lignes.slice(0, 10).findIndex(l => l.some(v => cle(v) === 'dates'));
       if (il < 0) return;
       const erreur = (ligne, raison) => erreurs.push({ feuille: f.nom, ligne, texte: '', raison });
@@ -380,7 +381,7 @@
         jours.add(j);
         const iso = id + '-' + String(j).padStart(2, '0');
         cols.forEach(([c, ag]) => {
-          const code = txt(l[c]); if (!code) return; // case vide : l'application garde son code
+          const code = PR.protection.lireCode(txt(l[c]), db.codes); if (!code) return; // case vide : l'application garde son code
           if (A.categorieCode(code, db.codes) === 'inconnu') codesInconnus.add(code);
           if (code !== A.codeAgent(db.planning, ag.id, iso)) changements.push([ag.id, iso, code]);
         });
@@ -392,6 +393,7 @@
         details: changements.slice(0, 12).map(([a, iso, c]) => fr(iso) + ' · ' + nom(a) + ' : ' + (A.codeAgent(db.planning, a, iso) || 'vide') + ' → ' + c).concat(changements.length > 12 ? ['… et ' + (changements.length - 12) + ' autres'] : []),
         avertissements: codesInconnus.size ? ['Codes inconnus de l\'application : ' + [...codesInconnus].join(', ') + '. L\'agent sera considéré comme indisponible.'] : [] });
     });
+    if (effaces.length) erreurs.push({ feuille: effaces[0] + (effaces.length > 1 ? ' et ' + (effaces.length - 1) + ' autres mois' : ''), ligne: 0, texte: '', raison: 'Les données personnelles de cette année ont été effacées : ces mois ne sont pas repris.' });
     inconnus.forEach(n => erreurs.push({ feuille: 'Tous les mois', ligne: 0, texte: n, raison: 'Agent absent de l\'application : l\'ajouter dans « Agents & équipes » puis relancer l\'import.' }));
     return { type: 'planning', propositions, erreurs, identiques, lignes: vus.size, ignorees: [],
       absents: [...sansColonne].map(([a, n]) => 'Agent · ' + A.nomAgent(a) + ' · sans colonne dans ' + n + ' mois : ses codes sont conservés') };

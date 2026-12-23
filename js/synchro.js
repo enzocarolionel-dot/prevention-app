@@ -2,7 +2,7 @@
  * Synchronisation — moteur (testé avec plusieurs appareils et un faux Dropbox).
  * À chaque passage : 1. si un autre appareil a écrit, son fichier est reçu et fusionné ici ; 2. s'il reste des changements d'ici, ils sont envoyés.
  * L'envoi est conditionnel : si un appareil a écrit entre-temps, on recommence à l'étape 1. Rien n'est jamais écrasé.
- * Gardé sur l'appareil, hors des données exportées : l'autorisation Dropbox, la clé de chiffrement, la dernière version commune (base),
+ * Gardé sur l'appareil, hors des données exportées : l'autorisation Dropbox (et celles données aux téléphones), la clé de chiffrement, la dernière version commune (base),
  * les modifications à vérifier et des copies de sécurité. Le mot de passe n'est pas gardé.
  */
 (function (PR) {
@@ -12,7 +12,7 @@
   const MAX_ESSAIS = 6, JOURS_COPIES = 14, MAX_SIGNALES = 40, MAX_ECHANGES = 20;
   const clone = o => JSON.parse(JSON.stringify(o));
 
-  let coffre = null, liaison = null, etat = { phase: 'absente' }, minuterie = null, enCours = null, relancer = false, interne = false, provisoire = null, demande = null, cle = '';
+  let coffre = null, liaison = null, etat = { phase: 'absente' }, minuterie = null, enCours = null, relancer = false, interne = false, provisoire = null, demande = null, cle = '', telephones = [], demandeTel = null;
   let env = { occupe: () => false, surDonnees() {}, surEtat() {}, maintenant: () => new Date().toISOString(), tours: C.TOURS, delai: 3000 };
 
   const appareil = () => (/Android|iPhone|iPad/i.test(navigator.userAgent) ? 'téléphone' : 'ordinateur');
@@ -82,9 +82,12 @@
 
   // ----- Lecture du fichier de l'autre appareil ----------------------------------------------------------------
   function accepter(texte) {
-    const d = JSON.parse(texte);
-    if (d.schemaVersion > PR.seed.schemaVersion) throw C.erreur('version', 'L\'autre appareil a une version plus récente de l\'application : mettre à jour celui-ci.');
-    return PR.store.migrate(d);
+    let db = null, defauts;
+    try { db = JSON.parse(texte); } catch (e) { defauts = ['contenu coupé']; }
+    if (db && db.schemaVersion > PR.seed.schemaVersion) throw C.erreur('version', 'L\'autre appareil a une version plus récente de l\'application : mettre à jour celui-ci.');
+    if (!defauts) try { db = PR.store.migrate(db); defauts = PR.controle.structure(db); } catch (e) { defauts = [e.message]; }
+    if (defauts.length) throw C.erreur('format', 'Les données reçues de l\'autre appareil sont abîmées, elles n\'ont pas été prises (' + defauts[0] + ').');
+    return db;
   }
   async function recevoir(client, rev, secret) {
     const contenu = await client.lire(rev), f = C.lireEntete(contenu);
@@ -111,7 +114,7 @@
   // ----- Un passage ------------------------------------------------------------------------------------------------
   async function passer() {
     const client = connecter();
-    let recu = '', envoye = '';
+    let recu = '', envoye = '', detailRecu = [], detailEnvoye = [];
     for (let essai = 0; essai < MAX_ESSAIS; essai++) {
       let base = await coffre.lire('base');
       if (base && base.donnees.schemaVersion < PR.seed.schemaVersion) base = Object.assign({}, base, { donnees: PR.store.migrate(base.donnees) });
@@ -127,7 +130,7 @@
         if (Y.estVide(local)) { adopter(lu); recu = 'toutes les données'; } else if (!base || (local.meta || {}).creeLe !== base.creeLe) throw Object.assign(C.erreur('choix', 'Les données de cet appareil ont été remplacées depuis le dernier échange.'), { distant: resumeDe(lu) });
         else {
           const f = Y.fusionner(base.donnees, local, lu);
-          if (f.versLocal.total || f.renumerotes.length) { recu = Y.resumer(f.versLocal); appliquer(f.donnees, recu); }
+          if (f.versLocal.total || f.renumerotes.length) { recu = Y.resumer(f.versLocal); detailRecu = Y.detailler(local, f.donnees); appliquer(f.donnees, recu); }
           await noter(lignesDe(f));
         }
         base = nouvelleBase(distant.rev, clone(lu));
@@ -145,12 +148,12 @@
       try {
         const r = await client.ecrire(await C.chiffrer(texte, liaison.secret), distant ? distant.rev : null);
         await coffre.ecrire('base', nouvelleBase(r.rev, JSON.parse(texte)));
-        envoye = ecart && !Y.estVide(base.donnees) ? Y.resumer(ecart) : 'toutes les données';
+        if (ecart && !Y.estVide(base.donnees)) { envoye = Y.resumer(ecart); detailEnvoye = Y.detailler(base.donnees, ici); } else envoye = 'toutes les données';
         break;
       } catch (e) { if (e.code !== 'conflit' || essai === MAX_ESSAIS - 1) throw e; }
     }
     const le = env.maintenant();
-    if (recu || envoye) await noter([{ le, recu, envoye }]);
+    if (recu || envoye) await noter([{ le, recu, envoye, detailRecu, detailEnvoye }]);
     await coffre.ecrire('derniere', le); etat.derniere = le;
     return poser('ok');
   }
@@ -297,21 +300,56 @@
   /** Délie cet appareil ; la dernière version commune est gardée pour pouvoir le relier sans rien perdre. effacer : retire aussi ses données et ses copies (téléphone rendu, prêté ou changé). */
   async function delier(effacer) {
     clearTimeout(minuterie);
-    liaison = provisoire = demande = null;
-    for (const k of ['jetons', 'secret', 'demande', 'provisoire'].concat(effacer ? ['base', 'cle', 'derniere', 'journal', 'copies'] : [])) await coffre.effacer(k);
-    if (effacer) { cle = ''; PR.store.reset(); env.surDonnees(); }
+    liaison = provisoire = demande = demandeTel = null;
+    // Les autorisations des téléphones sont gardées : elles pourront encore être coupées une par une
+    for (const k of ['jetons', 'secret', 'demande', 'provisoire', 'demandeTel'].concat(effacer ? ['base', 'cle', 'derniere', 'journal', 'copies', 'telephones'] : [])) await coffre.effacer(k);
+    if (effacer) { cle = ''; telephones = []; PR.store.reset(); env.surDonnees(); }
     etat = { phase: 'absente', aVerifier: 0 };
     return poser('absente');
   }
-  /** Téléphone perdu : l'autorisation est annulée pour tous les appareils, puis celui-ci est délié (ses données restent). */
+  /** Annule une autorisation ; celle qui l'est déjà (depuis le site de Dropbox) ne gêne pas. */
+  const retirer = jetons => PR.dropbox.client(jetons).revoquer().catch(e => { if (e.code !== 'autorisation') throw e; });
+  /** Coupe tous les accès : chaque téléphone, puis cet appareil, qui est délié (ses données restent). */
   async function revoquer() {
-    await connecter().revoquer();
+    for (const t of telephones.slice()) await couperTelephone(t.id);
+    await retirer(liaison.jetons);
     return delier(false);
+  }
+
+  // ----- Téléphones ---------------------------------------------------------------------------------------------------------
+  // Chaque téléphone reçoit sa propre autorisation, demandée sur l'ordinateur : l'annuler ne coupe ni l'ordinateur ni un autre téléphone.
+  async function demanderTelephone() {
+    const d = await PR.dropbox.demander(liaison.jetons.cleApp);
+    demandeTel = { verifieur: d.verifieur, adresse: d.adresse };
+    await coffre.ecrire('demandeTel', demandeTel);
+    return d.adresse;
+  }
+  async function abandonnerTelephone() { demandeTel = null; await coffre.effacer('demandeTel'); }
+  const garderTelephones = l => { telephones = l; return coffre.ecrire('telephones', l); };
+  /** Code recopié depuis Dropbox pour le téléphone. Rend le numéro de l'autorisation, à donner à lienTelephone. */
+  async function validerCodeTelephone(code) {
+    if (!demandeTel) throw C.erreur('autorisation', 'Recommencer l\'autorisation.');
+    const jetons = await PR.dropbox.echanger(liaison.jetons.cleApp, code, demandeTel.verifieur);
+    // Le fichier déposé par l'ordinateur doit être visible : sinon, le code vient d'un autre compte Dropbox
+    if (!(await PR.dropbox.client(jetons).etat())) { await retirer(jetons); throw C.erreur('compte', 'Ce code vient d\'un autre compte Dropbox que celui de l\'ordinateur : changer de compte sur le site de Dropbox, puis recommencer.'); }
+    const t = { id: C.base64url(C.aleatoire(6)), le: env.maintenant(), jetons };
+    await garderTelephones([t].concat(telephones)); await abandonnerTelephone();
+    return t.id;
+  }
+  /** Téléphone perdu, ou code montré par erreur : seul cet accès est annulé. */
+  async function couperTelephone(id) {
+    const t = telephones.find(x => x.id === id);
+    if (!t) return false;
+    await retirer(t.jetons); await garderTelephones(telephones.filter(x => x !== t));
+    return true;
   }
 
   // ----- QR code pour le téléphone ----------------------------------------------------------------------------------------
   /** Lien d'installation : l'autorisation est après le « # », que le navigateur n'envoie à aucun serveur. Le mot de passe n'y est pas. */
-  const lienTelephone = adresse => adresse.replace(/#.*$/, '') + '#relier=' + C.base64url(new TextEncoder().encode(JSON.stringify([1, liaison.jetons.cleApp, liaison.jetons.durable])));
+  function lienTelephone(adresse, id) {
+    const t = telephones.find(x => x.id === id);
+    return t ? adresse.replace(/#.*$/, '') + '#relier=' + C.base64url(new TextEncoder().encode(JSON.stringify([1, t.jetons.cleApp, t.jetons.durable]))) : '';
+  }
   function lireLien(fragment) {
     const m = /^#?\/?relier=([\w-]+)$/.exec(fragment || '');
     if (!m) return null;
@@ -342,6 +380,7 @@
     const [jetons, secret] = [await coffre.lire('jetons'), await coffre.lire('secret')];
     cle = (await coffre.lire('cle')) || '';
     etat.derniere = await coffre.lire('derniere'); provisoire = (await coffre.lire('provisoire')) || null; demande = (await coffre.lire('demande')) || null;
+    telephones = (await coffre.lire('telephones')) || []; demandeTel = (await coffre.lire('demandeTel')) || null;
     PR.store.onChange(() => { if (!liaison || interne) return; if (etat.phase === 'ok') poser('attente'); if (['ok', 'attente', 'horsligne'].includes(etat.phase)) planifier(env.delai); else if (enCours) relancer = true; });
     if (!jetons || !secret) return poser('absente');
     liaison = { jetons, secret };
@@ -352,6 +391,8 @@
   PR.synchro = {
     demarrer, synchroniser, planifier, etat: () => etat, liee: () => !!liaison, occupee: () => !!enCours, appareil,
     demander, validerCode, validerLien, terminer, liaisonEnCours, abandonner, cleApp: () => cle,
-    choisir, saisirMotDePasse, oublierMotDePasse, changerMotDePasse, delier, revoquer, lienTelephone, lireLien, journal, trancher, copies, restaurer
+    choisir, saisirMotDePasse, oublierMotDePasse, changerMotDePasse, delier, revoquer, lireLien,
+    demanderTelephone, validerCodeTelephone, abandonnerTelephone, couperTelephone, lienTelephone, demandeTelephone: () => (demandeTel ? demandeTel.adresse : ''), telephones: () => telephones.map(({ id, le }) => ({ id, le })),
+    journal, trancher, copies, restaurer
   };
 })(typeof window !== 'undefined' ? (window.PR = window.PR || {}) : (globalThis.PR = globalThis.PR || {}));

@@ -98,7 +98,7 @@
         ${r.ecoles.map(e => `<tbody>${e.classes.map((c, k) => {
           const x = c.classe.enseignant, l = Math.max(1, c.demandes.length), rs = l > 1 ? ` rowspan="${l}"` : '';
           return `<tr><td class="pa-c pa-num"${rs}>${c.numero}</td>${k ? '' : `<th scope="rowgroup" class="pa-ecole" rowspan="${e.classes.reduce((t, y) => t + Math.max(1, y.demandes.length), 0)}">${esc(e.sigle)} ${esc(e.ecole.nom)}</th>`}
-            <td class="pa-c"${rs}>${esc(c.classe.niveau)}</td><td${rs}>${esc([x.nom, x.prenom].filter(Boolean).join(' '))}</td><td class="pa-c"${rs}>${x.telephone ? telLink(x.telephone) : '<i>non communiqué</i>'}</td><td${rs}>${x.email ? `<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : '<i>non communiqué</i>'}</td><td class="pa-c"${rs}>${c.classe.eleves}</td>
+            <td class="pa-c"${rs}>${esc(c.classe.niveau)}</td><td${rs}>${esc([x.nom, x.prenom].filter(Boolean).join(' '))}</td><td class="pa-c"${rs}>${x.telephone ? telLink(x.telephone) : '<i>non communiqué</i>'}</td><td${rs}>${x.email ? `<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : '<i>non communiqué</i>'}</td><td class="pa-c"${rs}>${esc(c.classe.eleves)}</td>
             ${db.actions.map(coche(c)).join('')}${demande(c.demandes[0], l > 1)}</tr>${c.demandes.slice(1).map(d => `<tr>${demande(d, true)}</tr>`).join('')}`;
         }).join('')}</tbody>`).join('')}
         <tbody class="pa-total"><tr><td colspan="6">Total – ${pluriel(r.ecoles.length, 'école')} · ${pluriel(r.classes, 'classe')}</td><td class="pa-c">${r.eleves}</td>${r.parAction.map(a => `<td class="pa-c">${a.classes}</td>`).join('')}<td colspan="4"></td></tr></tbody>

@@ -15,6 +15,7 @@
   const BACKUP_KEY = ANCIENNE + ':avant-migration';
   const ECART_KEY = ANCIENNE + ':illisible'; // données impossibles à lire, mises de côté
   const REPERE_KEY = ANCIENNE + ':reprise'; // date des données de l'ancienne version, au moment de leur reprise
+  const ADRESSE_KEY = ANCIENNE + ':adresse'; // où se trouve l'application ouverte en dernier : l'installation des mises à jour s'en sert (v0.9)
   const COLLECTIONS = ['actions', 'modules', 'ecoles', 'agents', 'equipes', 'codes', 'planning', 'classes', 'seances', 'statuts', 'documents', 'archives'];
   // Collections présentes depuis la v0.1 : exigées avant migration d'un fichier importé.
   const COLLECTIONS_V1 = ['actions', 'modules', 'ecoles', 'agents', 'equipes', 'classes', 'seances', 'statuts', 'documents'];
@@ -191,13 +192,15 @@
 
   function exportJSON() { return JSON.stringify(db, null, 2); }
 
-  function importJSON(text) {
+  /** Données d'un fichier de sauvegarde, converties et contrôlées. Rien n'est modifié : une erreur dit en clair pourquoi le fichier est refusé. */
+  function lireSauvegarde(text) {
     let data = JSON.parse(text);
     if (!data || typeof data !== 'object') throw new Error('Fichier invalide');
     COLLECTIONS_V1.forEach(c => { if (!Array.isArray(data[c])) throw new Error('Collection manquante : ' + c); });
-    data = migrate(data);
-    remplacer(data, { creation: false });
+    try { data = migrate(data); } catch (e) { throw e instanceof TypeError ? new Error('données abîmées, rien n\'a été modifié') : e; }
+    return PR.controle.exiger(data);
   }
+  function importJSON(text) { remplacer(lireSauvegarde(text), { creation: false }); }
 
   /** Retour aux données de départ : aucune trace des précédentes ne reste sur l'appareil. */
   function reset() { [KEY, ANCIENNE, BACKUP_KEY, ECART_KEY, REPERE_KEY].forEach(k => localStorage.removeItem(k)); load(); }
@@ -208,6 +211,9 @@
     return repere !== null && le !== repere ? le : '';
   }
   function ancienneVue() { localStorage.setItem(REPERE_KEY, (lire(ANCIENNE).meta || {}).modifieLe || ''); }
+
+  /** Copies laissées par les versions précédentes ou avant une conversion : elles contiennent elles aussi des noms. */
+  function oublierAnciennes() { [ANCIENNE, BACKUP_KEY, ECART_KEY].forEach(k => localStorage.removeItem(k)); }
 
   /** Données illisibles mises de côté par load(), telles quelles ; '' s'il n'y en a pas. */
   function illisibles() { return localStorage.getItem(ECART_KEY) || ''; }
@@ -225,5 +231,5 @@
 
   function onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 
-  PR.store = { load, save, all, get, upsert, remove, snapshot, remplacer, exportJSON, importJSON, reset, relire, onChange, migrate, ancienneOuverte, ancienneVue, illisibles, oublierIllisibles, KEY, ANCIENNE, COLLECTIONS };
+  PR.store = { load, save, all, get, upsert, remove, snapshot, remplacer, exportJSON, lireSauvegarde, importJSON, reset, relire, onChange, migrate, ancienneOuverte, ancienneVue, oublierAnciennes, illisibles, oublierIllisibles, KEY, ADRESSE_KEY, ANCIENNE, COLLECTIONS };
 })(typeof window !== 'undefined' ? (window.PR = window.PR || {}) : (globalThis.PR = globalThis.PR || {}));
