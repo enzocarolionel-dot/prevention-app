@@ -14,11 +14,11 @@
           'En haut, le bouton **?** explique la page affichée, et ☾ passe à l\'affichage de nuit.',
           'La pastille du bouton ⇄ indique l\'état des échanges : verte, tout est à jour ; orange, des saisies attendent le réseau ; rouge, il y a quelque chose à faire.'],
         savoir: 'Tout s\'enregistre au fur et à mesure : il n\'y a rien à sauvegarder en quittant.' },
-      { id: 'accueil', page: 'accueil', titre: 'Lire la page d\'accueil', mots: 'tableau de bord case chiffre prochaine alerte',
+      { id: 'accueil', page: 'accueil', titre: 'Lire la page d\'accueil', mots: 'tableau de bord case chiffre prochaine alerte suite derniere fin liste',
         etapes: ['Chaque case du haut est un raccourci : cliquez dessus pour voir le détail.',
           '**À planifier / reportées** compte les séances sans date, et rappelle celles qui sont passées et restent à clôturer.',
           '**Alertes d\'affectation** signale un agent absent ce jour-là ou un binôme incomplet.',
-          'Dessous, les **Prochaines séances** et le mois en cours.'] },
+          'Dessous, les **Prochaines séances** et le mois en cours. **Voir jusqu\'à la fin** affiche toutes les suivantes.'] },
       { id: 'icone', page: 'accueil', ou: 'pc', action: 'icone', titre: 'Mettre une icône sur le Bureau', mots: 'raccourci ouvrir trouver application bureau windows',
         etapes: ['Ouvrez **Aide**, puis ce sujet, et cliquez sur **Créer l\'icône**.',
           'Une fenêtre s\'ouvre sur le Bureau, avec le nom déjà écrit : cliquez sur « Enregistrer ».',
@@ -52,7 +52,7 @@
         savoir: 'Rien n\'est perdu : la séance garde l\'historique de ses changements.' },
       { id: 'feuille', page: 'suivi', titre: 'Imprimer la feuille de route', mots: 'planning semaine impression papier a4 equipe',
         etapes: ['Ouvrez **Suivi des données**, puis l\'onglet **Feuille de route**.',
-          'Choisissez les deux dates, et une équipe si besoin.',
+          'Choisissez les deux dates, et une équipe si besoin. **Voir jusqu\'à la fin** va jusqu\'à la dernière séance.',
           'Cliquez sur **Imprimer (A4 paysage)**.'] }
     ] },
     { titre: 'Écoles, classes et agents', sujets: [

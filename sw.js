@@ -3,7 +3,7 @@
  * Ni les données ni les échanges avec Dropbox ne passent par ici.
  */
 'use strict';
-const VERSION = '1.0.0-03b80a5322';
+const VERSION = '1.1.0-81c2c0c130';
 const FICHIERS = ["index.html","js/store.js","js/stats.js","js/referentiel.js","js/agents-regles.js","js/calendrier-regles.js","js/seances-regles.js","js/documents-regles.js","js/annees-regles.js","js/protection-regles.js","js/synchro-regles.js","js/controle.js","js/editions-regles.js","js/xlsx.js","js/import-regles.js","js/export-regles.js","js/chiffrement.js","js/dropbox.js","js/qr.js","js/aide-sujets.js","js/lanceur.js","js/synchro.js","js/ui.js","js/graphiques.js","js/modules/accueil.js","js/modules/ecoles.js","js/modules/agents.js","js/modules/seances.js","js/modules/calendrier.js","js/modules/suivi.js","js/modules/editions.js","js/modules/statistiques.js","js/modules/annees.js","js/modules/documents.js","js/modules/donnees.js","js/modules/synchronisation.js","js/modules/aide.js","js/app.js","css/app.css","assets/icon.svg","js/vide.js","js/installation.js","manifest.webmanifest","assets/icone-192.png","assets/icone-512.png","assets/icone-pleine-512.png"];
 const NOM = 'prevention-' + VERSION;
 

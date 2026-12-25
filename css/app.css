@@ -52,7 +52,9 @@
 }
 
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; }
+html, body { margin: 0; }
+html { height: 100%; scroll-padding-top: calc(var(--topbar-h) + 20px); } /* ce que l'on va chercher ne s'arrête pas sous le bandeau */
+body { min-height: 100%; } /* une hauteur fixe ferait partir le bandeau au-delà d'un écran */
 body { background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.45; }
 button { font: inherit; color: inherit; }
 h1, h2, h3 { margin: 0; line-height: 1.2; }
@@ -152,6 +154,18 @@ a.btn { text-decoration: none; }
 .seance-date .m { font-size: 11px; text-transform: uppercase; color: var(--muted); }
 .seance-title { font-weight: 600; }
 .seance-meta { color: var(--muted); font-size: 13px; }
+.seance-mois { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 18px 0 6px; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 13px; }
+.seance-mois:first-child { padding-top: 0; }
+.seance-mois h3 { font-size: 14px; color: var(--text); }
+.seance-mois h3::first-letter { text-transform: uppercase; }
+.titre-suite { display: inline-flex; align-items: center; gap: 10px; }
+.btn-suite { display: block; width: 100%; margin-top: 12px; padding: 10px; }
+.btn-suite span { display: block; margin-top: 2px; }
+.liste-fin { margin-top: 12px; }
+.liste-fin p { margin: 0 0 10px; }
+@media screen and (min-width: 901px) {
+  .deroule #miniCal { position: sticky; top: calc(var(--topbar-h) + 20px); align-self: start; }
+}
 
 .tag { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
 .tag-pm01 { color: var(--info); }
@@ -587,6 +601,8 @@ a.statut { text-decoration: none; }
   .dialog-body { grid-template-columns: 1fr; }
   .mini-kpis { grid-template-columns: repeat(2, 1fr); }
   .seance-line { grid-template-columns: 1fr; gap: 2px; }
+  .seance { grid-template-columns: 52px 1fr; gap: 6px 12px; }
+  .seance > :last-child { grid-column: 2; }
   /* Tableau des classes → cartes */
   .table thead { display: none; }
   .table, .table tbody, .table tfoot, .table tr, .table td { display: block; width: 100%; }

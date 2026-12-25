@@ -27,7 +27,7 @@
     const elevesInscrits = db.classes.reduce((n, c) => n + effectif(c), 0);
     const realisees = db.seances.filter(s => s.statut === 'realise');
     const aVenir = db.seances
-      .filter(s => s.statut === 'a_venir' && s.date && s.date >= today)
+      .filter(s => s.statut === 'a_venir' && /^\d{4}-\d\d-\d\d$/.test(s.date || '') && s.date >= today) // une date illisible ne bloque pas l'accueil
       .sort((a, b) => (a.date + (a.heure || '')).localeCompare(b.date + (b.heure || '')));
     const parAction = {};
     actives.forEach(s => {

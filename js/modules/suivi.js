@@ -8,7 +8,7 @@
  */
 (function (PR) {
   'use strict';
-  const { $, $$, esc, isoDate, parseISO, fmt, heure, telLink, mailLink, surFiltres } = PR.ui;
+  const { $, $$, esc, isoDate, parseISO, fmt, heure, pluriel, toast, telLink, mailLink, surFiltres } = PR.ui;
   const S = PR.seancesRegles;
   const C = PR.calendrier;
 
@@ -16,6 +16,7 @@
   const dateValide = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') && isoDate(parseISO(d)) === d;
   const tagAction = id => `<span class="tag tag-${esc(String(id).toLowerCase())}">${esc(id)}</span>`;
   const dateLongue = d => fmt.jour.format(parseISO(d));
+  const entier = t => esc(t).replace(/ /g, '\u00a0'); // un numéro de téléphone ne se coupe pas en fin de ligne
 
   function onglets(actif, nb) {
     return `<nav class="tabs" aria-label="Vues du suivi">${VUES.map(([id, l]) => `<a href="#/suivi?vue=${id}"${id === actif ? ' aria-current="page"' : ''}>${esc(l)}${id === 'relances' && nb ? ` <span class="pastille">${nb}</span>` : ''}</a>`).join('')}</nav>`;
@@ -47,6 +48,13 @@
     }, q => {
       const page = document.createElement('div'); page.innerHTML = { feuille, bilan }[vue](Object.assign({}, ctx, { params: q }));
       $('.imprimable', root).replaceWith($('.imprimable', page));
+    });
+    const suite = $('#jusquaFin', root);
+    if (suite) suite.addEventListener('click', () => {
+      const { debut, fin, equipe } = per.elements, liste = S.feuilleDeRoute(db, debut.value || today, '9999-12-31', equipe.value);
+      if (!liste.length || liste.at(-1).date <= fin.value) return toast(liste.length ? 'La dernière séance est déjà affichée.' : 'Aucune séance à venir après cette date.');
+      fin.value = liste.at(-1).date; per.dispatchEvent(new Event('change'));
+      toast(pluriel(liste.length, 'séance') + ', jusqu\'au ' + dateLongue(fin.value));
     });
   }
 
@@ -147,8 +155,8 @@
             return `<tr>
               <td data-label="Date"><b>${esc(fmt.court.format(parseISO(s.date)))}</b></td>
               <td data-label="Heure">${esc(heure(s.heure))}</td>
-              <td data-label="École"><b>${esc(d.ecole ? d.ecole.nom : '—')}</b><div class="small">${esc(d.ecole ? d.ecole.adresse + (d.ecole.telephone ? ' · ' + d.ecole.telephone : '') : '')}</div></td>
-              <td data-label="Classe(s)">${d.classes.map(c => `${esc(c.niveau)} · ${esc(c.enseignant.civilite + ' ' + c.enseignant.nom)}${c.enseignant.telephone ? ' · ' + esc(c.enseignant.telephone) : ''}`).join('<br>')}</td>
+              <td data-label="École"><b>${esc(d.ecole ? d.ecole.nom : '—')}</b><div class="small">${d.ecole ? esc(d.ecole.adresse) + (d.ecole.telephone ? ' · ' + entier(d.ecole.telephone) : '') : ''}</div></td>
+              <td data-label="Classe(s)">${d.classes.map(c => `${esc(c.niveau)} · ${esc(c.enseignant.civilite + ' ' + c.enseignant.nom)}${c.enseignant.telephone ? ' · ' + entier(c.enseignant.telephone) : ''}`).join('<br>')}</td>
               <td data-label="Élèves" class="num">${esc(d.eleves)}</td>
               <td data-label="Module">${esc(s.actionId)} · ${esc(mod ? mod.libelle : '')}</td>
               <td data-label="Agents">${esc(e ? e.libelle : '—')}<div class="small">${esc((s.agentIds || []).map(id => refs.agents[id] ? refs.agents[id].nom : id).join(', '))}</div></td>
@@ -200,7 +208,8 @@
     return `<form class="filters card no-print" id="fPeriode">
       <label class="check">Du <input type="date" name="debut" value="${esc(debut)}"></label>
       <label class="check">au <input type="date" name="fin" value="${esc(fin)}"></label>
-      ${avecEquipe ? `<select name="equipe" aria-label="Équipe"><option value="">Toutes les équipes</option>${db.equipes.map(e => `<option value="${esc(e.id)}"${e.id === equipeId ? ' selected' : ''}>${esc(e.libelle)}</option>`).join('')}</select>` : ''}
+      ${avecEquipe ? `<select name="equipe" aria-label="Équipe"><option value="">Toutes les équipes</option>${db.equipes.map(e => `<option value="${esc(e.id)}"${e.id === equipeId ? ' selected' : ''}>${esc(e.libelle)}</option>`).join('')}</select>
+      <button type="button" class="btn" id="jusquaFin">Voir jusqu'à la fin</button>` : ''}
       <button type="button" class="btn btn-primary" id="imprimer">🖶 Imprimer (A4 paysage)</button>
     </form>`;
   }

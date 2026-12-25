@@ -5,12 +5,67 @@
   'use strict';
   const { $, esc, isoDate, parseISO, fmt, heure, pluriel } = PR.ui;
 
+  /** Liste des prochaines séances : les premières, ou toutes jusqu'à la dernière. Le choix est retenu sur cet appareil, comme le thème. */
+  const COURTE = 6, CLE_LISTE = PR.serviceData.cle + '-accueil-liste';
+  let complete = null;
+  const listeComplete = () => (complete === null ? (complete = localStorage.getItem(CLE_LISTE) === 'complete') : complete);
+  function choisirListe(v) { complete = v; try { localStorage.setItem(CLE_LISTE, v ? 'complete' : 'courte'); } catch (e) { /* stockage plein : le choix vaut jusqu'à la fermeture */ } }
+
   function libelleSeance(s, refs) {
     const classes = s.classeIds.map(id => refs.classes[id]).filter(Boolean);
     const ecole = classes[0] ? refs.ecoles[classes[0].ecoleId] : null;
     const ens = classes.map(c => (c.enseignant.civilite + ' ' + c.enseignant.nom)).join(' + ');
     const niv = classes.map(c => c.niveau).join(' + ');
     return { ecole, titre: ecole ? 'École ' + ecole.nom : '—', detail: niv + ' · ' + ens };
+  }
+
+  function ligneSeance(se, refs, alertes) {
+    const d = parseISO(se.date);
+    const l = libelleSeance(se, refs);
+    const mod = refs.modules[se.moduleId];
+    const eq = refs.equipes[se.equipeId];
+    const noms = (se.agentIds || []).map(id => refs.agents[id] ? refs.agents[id].nom : id).join(', ');
+    const titre = l.ecole ? `<a href="#/ecoles?id=${encodeURIComponent(l.ecole.id)}">${esc(l.titre)}</a>` : esc(l.titre);
+    return `<li class="seance">
+        <div class="seance-date"><div class="d">${d.getDate()}</div><div class="m">${esc(fmt.moisCourt.format(d))}</div></div>
+        <div>
+          <div class="seance-title">${titre} — <a href="#/seances?id=${encodeURIComponent(se.id)}" title="Ouvrir la séance ${esc(se.id)}">${esc(mod ? mod.libelle : '')}</a></div>
+          <div class="seance-meta">${esc(heure(se.heure))} · ${esc(l.detail)}${se.note ? ' · ' + esc(se.note) : ''}</div>
+          <div class="seance-meta">${noms ? 'Agents : ' + esc(noms) : '<span class="alerte-txt">Aucun agent affecté</span>'}${alertes.length ? ` <a class="alerte-txt" href="#/agents?vue=affectations&seance=${encodeURIComponent(se.id)}" title="${esc(alertes.map(a => a.texte).join('\n'))}">⚠ ${esc(alertes[0].texte)}</a>` : ''}</div>
+        </div>
+        <div><span class="tag tag-${esc(se.actionId.toLowerCase())}">${esc(se.actionId)}</span> ${eq ? `<span class="tag tag-team">${esc(eq.libelle)}</span>` : ''}</div>
+      </li>`;
+  }
+
+  /** Contenu de la carte « Prochaines séances » ; la liste complète est rangée par mois, et dit où elle s'arrête. */
+  function prochainesSeances({ liste, sansDate, refs, erreurs, today }, toutes) {
+    if (!liste.length) return '<h2>Prochaines séances</h2><div class="empty">Aucune séance à venir.</div>';
+    const reste = liste.length - COURTE, derniere = liste.at(-1).date, longue = toutes && reste > 0, moisDe = se => se.date.slice(0, 7);
+    const lignes = (longue ? liste : liste.slice(0, COURTE)).map((se, i) => (longue && (!i || moisDe(liste[i - 1]) !== moisDe(se))
+      ? `<li class="seance-mois"><h3>${esc(fmt.moisAnnee.format(parseISO(se.date)))}</h3><span>${pluriel(liste.filter(x => moisDe(x) === moisDe(se)).length, 'séance')}</span></li>` : '') + ligneSeance(se, refs, erreurs[i]));
+    return `<h2>Prochaines séances <span class="titre-suite small muted">${liste.length} à venir${longue ? ' <button class="btn btn-sm" type="button" data-liste="courte">Réduire</button>' : ''}</span></h2>
+      <ul class="list">${lignes.join('')}</ul>
+      ${longue ? `<div class="liste-fin"><p class="small muted">Fin de la liste : la dernière séance programmée est le ${esc(fmt.long.format(parseISO(derniere)))}.${sansDate ? ` <a href="#/suivi?vue=relances">${sansDate > 1 ? sansDate + ' autres attendent' : '1 autre attend'} une date</a>.` : ''}</p>
+        <div class="head-actions"><button class="btn" type="button" data-liste="courte">Réduire la liste</button><a class="btn" href="#/suivi?vue=feuille&debut=${today}&fin=${encodeURIComponent(derniere)}">Imprimer cette liste</a></div></div>`
+    : reste > 0 ? `<button class="btn btn-suite" type="button" data-liste="complete">Voir jusqu'à la fin <span class="small muted">${pluriel(reste, 'séance')} de plus, la dernière le ${esc(fmt.long.format(parseISO(derniere)))}</span></button>` : ''}`;
+  }
+
+  /** Dessine la carte seule (le mini-calendrier garde son mois) ; la page ne saute pas : la suite apparaît à la place du bouton. */
+  function brancherListe(carte, contexte) {
+    const dessiner = () => { carte.innerHTML = prochainesSeances(contexte, listeComplete()); carte.parentElement.classList.toggle('deroule', !!$('.liste-fin', carte)); };
+    carte.addEventListener('click', e => {
+      const b = e.target.closest('[data-liste]'); if (!b) return;
+      const voir = b.dataset.liste === 'complete', haut = b.getBoundingClientRect().top;
+      choisirListe(voir); dessiner();
+      if (voir) {
+        const suivante = carte.querySelectorAll('.seance')[COURTE];
+        window.scrollBy(0, suivante.getBoundingClientRect().top - haut); $('a', suivante).focus({ preventScroll: true });
+      } else {
+        $('[data-liste]', carte).focus({ preventScroll: true });
+        if (carte.getBoundingClientRect().top < $('.topbar').getBoundingClientRect().bottom) carte.scrollIntoView({ block: 'start' });
+      }
+    });
+    dessiner();
   }
 
   /** Ce qui s'est passé sur cet appareil hors de cette version : ancienne copie rouverte, données illisibles mises de côté. */
@@ -39,26 +94,8 @@
     };
     const A = PR.agentsRegles;
     const aCloturer = db.seances.filter(x => x.statut === 'a_venir' && x.date && x.date < today).length;
-    const alertesAVenir = s.prochaines.filter(se => A.alertesSeance(se, db).some(a => a.niveau === 'erreur')).length;
-
-    const prochaines = s.prochaines.slice(0, 6).map(se => {
-      const d = parseISO(se.date);
-      const l = libelleSeance(se, refs);
-      const mod = refs.modules[se.moduleId];
-      const eq = refs.equipes[se.equipeId];
-      const alertes = A.alertesSeance(se, db).filter(a => a.niveau === 'erreur');
-      const noms = (se.agentIds || []).map(id => refs.agents[id] ? refs.agents[id].nom : id).join(', ');
-      const titre = l.ecole ? `<a href="#/ecoles?id=${encodeURIComponent(l.ecole.id)}">${esc(l.titre)}</a>` : esc(l.titre);
-      return `<li class="seance">
-        <div class="seance-date"><div class="d">${d.getDate()}</div><div class="m">${esc(fmt.moisCourt.format(d))}</div></div>
-        <div>
-          <div class="seance-title">${titre} — <a href="#/seances?id=${encodeURIComponent(se.id)}" title="Ouvrir la séance ${esc(se.id)}">${esc(mod ? mod.libelle : '')}</a></div>
-          <div class="seance-meta">${esc(heure(se.heure))} · ${esc(l.detail)}${se.note ? ' · ' + esc(se.note) : ''}</div>
-          <div class="seance-meta">${noms ? 'Agents : ' + esc(noms) : '<span class="alerte-txt">Aucun agent affecté</span>'}${alertes.length ? ` <a class="alerte-txt" href="#/agents?vue=affectations&seance=${encodeURIComponent(se.id)}" title="${esc(alertes.map(a => a.texte).join('\n'))}">⚠ ${esc(alertes[0].texte)}</a>` : ''}</div>
-        </div>
-        <div><span class="tag tag-${esc(se.actionId.toLowerCase())}">${esc(se.actionId)}</span> ${eq ? `<span class="tag tag-team">${esc(eq.libelle)}</span>` : ''}</div>
-      </li>`;
-    }).join('');
+    const erreurs = s.prochaines.map(se => A.alertesSeance(se, db).filter(a => a.niveau === 'erreur'));
+    const alertesAVenir = erreurs.filter(e => e.length).length;
 
     const pm01 = s.parAction.PM01 || { seances: 0 };
     const pm02 = s.parAction.PM02 || { seances: 0 };
@@ -82,10 +119,7 @@
       </section>
 
       <section class="grid two-cols">
-        <div class="card">
-          <h2>Prochaines séances</h2>
-          ${prochaines ? `<ul class="list">${prochaines}</ul>` : '<div class="empty">Aucune séance à venir.</div>'}
-        </div>
+        <div class="card" id="prochaines"></div>
         <div class="card" id="miniCal"></div>
       </section>`;
 
@@ -94,6 +128,7 @@
       if (b.dataset.avis === 'ancienne') PR.store.ancienneVue(); else PR.store.oublierIllisibles();
       render(root);
     }));
+    brancherListe($('#prochaines', root), { liste: s.prochaines, sansDate: s.aPlanifier, refs, erreurs, today });
     miniCalendrier($('#miniCal', root), new Date(), new Set(db.seances.filter(x => x.date).map(x => x.date)));
   }
 
