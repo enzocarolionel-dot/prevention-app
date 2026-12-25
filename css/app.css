@@ -34,6 +34,7 @@
 }
 
 [data-theme="dark"] {
+  color-scheme: dark; /* calendriers des champs et barres de défilement assortis */
   --bg: #0c1424;
   --surface: #131e33;
   --surface-2: #1a2742;
@@ -103,7 +104,8 @@ a.btn { text-decoration: none; }
 :focus-visible { outline: 3px solid #f5b400; outline-offset: 2px; }
 
 /* --- Mise en page --------------------------------------------------------- */
-.layout { display: flex; min-height: calc(100vh - var(--topbar-h) - 4px); }
+.layout { display: flex; min-height: calc(100vh - var(--topbar-h) - 4px); background: linear-gradient(var(--bg), var(--bg)); } /* fond peint ici aussi : en mode sombre, certains téléphones noircissent celui de body, et lui seul */
+@media (forced-colors: active) { .layout { background: none; } }
 
 .sidebar {
   width: var(--sidebar-w); flex-shrink: 0;
@@ -216,6 +218,7 @@ a { color: var(--accent); }
 /* Filtres */
 .filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px; margin-bottom: 14px; }
 .filters input[type=search] { flex: 1 1 260px; }
+[data-theme="light"] :is(input, select, textarea) { color-scheme: only light; } /* appareil en mode sombre, application en clair : sans cela, le calendrier du champ est blanc sur blanc */
 input, select, textarea {
   font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border);
   border-radius: 8px; padding: 7px 10px; min-width: 0;
@@ -379,6 +382,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 
 @media print {
   .tricolore, .topbar, .sidebar, .tabs, .head-actions, .legende + .card ~ p, .toast { display: none !important; }
+  .layout { background: none; }
   .content { padding: 0; }
   .planning-wrap { box-shadow: none; border: 0; overflow: visible; }
   @page { size: A4 landscape; margin: 10mm; }
@@ -496,7 +500,7 @@ a.statut { text-decoration: none; }
 
 @media print {
   .no-print, .filters, .tabs, .toast, .dialog { display: none !important; }
-  body, .content { background: #fff; color: #000; }
+  body, .layout, .content { background: #fff; color: #000; }
   .imprimable { border: 0; box-shadow: none; padding: 0; background: #fff; }
   .table-print { font-size: 10.5pt; }
   .table-print th, .table-print td { border: 1px solid #999; padding: 4px 6px; color: #000; }
