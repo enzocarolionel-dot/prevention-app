@@ -4,6 +4,7 @@
  * L'envoi est conditionnel : si un appareil a écrit entre-temps, on recommence à l'étape 1. Rien n'est jamais écrasé.
  * Gardé sur l'appareil, hors des données exportées : l'autorisation Dropbox (et celles données aux téléphones), la clé de chiffrement, la dernière version commune (base),
  * les modifications à vérifier et des copies de sécurité. Le mot de passe n'est pas gardé.
+ * Les documents importés suivent à part, après les données (js/fichiers.js).
  */
 (function (PR) {
   'use strict';
@@ -30,28 +31,6 @@
     if (e.code === 'motdepasse') return poser('motdepasse', { message: e.message });
     if (e.code === 'choix') return poser('choix', { message: e.message, distant: e.distant });
     return poser(horsLigne(e) ? 'horsligne' : 'erreur', { code: e.code || 'interne', message: e.code ? e.message : 'Erreur inattendue : ' + e.message });
-  }
-
-  // ----- Coffre de l'appareil (IndexedDB) -------------------------------------------------------------------
-  function coffreNavigateur(nom) {
-    let ouverture = null;
-    const ouvrir = () => ouverture || (ouverture = new Promise((ok, ko) => {
-      const r = indexedDB.open(nom, 1);
-      r.onupgradeneeded = () => r.result.createObjectStore('coffre');
-      r.onsuccess = () => ok(r.result);
-      r.onerror = () => { ouverture = null; ko(r.error); };
-    }));
-    const faire = (mode, fn) => ouvrir().then(b => new Promise((ok, ko) => {
-      const t = b.transaction('coffre', mode), r = fn(t.objectStore('coffre'));
-      t.oncomplete = () => ok(r.result); t.onabort = t.onerror = () => ko(t.error);
-    }));
-    return { lire: k => faire('readonly', s => s.get(k)), ecrire: (k, v) => faire('readwrite', s => s.put(v, k)), effacer: k => faire('readwrite', s => s.delete(k)) };
-  }
-
-  /** Une seule fenêtre de l'application synchronise à la fois. */
-  function seul(fn) {
-    if (typeof navigator === 'undefined' || !navigator.locks) return fn();
-    return navigator.locks.request(PR.serviceData.cle + '-synchro', { ifAvailable: true }, v => (v ? fn() : null)).catch(e => { if (e.name === 'SecurityError') return fn(); throw e; });
   }
 
   // ----- Journal et copies de sécurité ------------------------------------------------------------------------
@@ -106,6 +85,8 @@
   /** À appeler après chaque attente d'un échange : un appareil délié ou effacé entre-temps ne reçoit et n'enregistre plus rien. */
   const gardien = l => () => { if (liaison !== l) throw C.erreur('delie', 'Appareil délié pendant un échange.'); };
   const connecter = () => { const l = liaison, encore = gardien(l); return PR.dropbox.client(l.jetons, async j => { encore(); l.jetons = j; await coffre.ecrire('jetons', j); }); };
+  /** Pour les documents importés : de quoi parler à Dropbox tant que cet appareil reste relié ; null sinon. */
+  const acces = () => (liaison ? { client: connecter(), encore: gardien(liaison) } : null);
   const nouvelleBase = (rev, donnees) => ({ rev, donnees, creeLe: (PR.store.snapshot().meta || {}).creeLe || '' });
   /** Numéro commun à tous les appareils qui échangent ces données : il dit, quand on relie un appareil, si ce sont bien les mêmes. */
   function marquer() {
@@ -192,8 +173,8 @@
     clearTimeout(minuterie);
     const l = liaison;
     poser('encours');
-    enCours = Promise.resolve().then(() => seul(passer))
-      .then(r => { if (!r && liaison === l) { planifier(10000); poser(etat.derniere ? 'ok' : 'attente'); } },
+    enCours = Promise.resolve().then(() => PR.coffre.seul('synchro', passer)) // une seule fenêtre de l'application synchronise à la fois
+      .then(r => { if (!r && liaison === l) { planifier(10000); poser(etat.derniere ? 'ok' : 'attente'); } else if (r && r.phase === 'ok') PR.fichiers.echanger(acces(), auto !== true); },
         e => { if (liaison !== l) { if (!liaison) poser('absente'); return; } poserErreur(e); if (horsLigne(e)) planifier(e.attendre ? e.attendre * 1000 : 60000); })
       .catch(e => console.error('[synchro]', e))
       .then(() => { enCours = null; if (relancer) { relancer = false; return synchroniser(true); } return etat; });
@@ -321,6 +302,7 @@
   async function delier(effacer) {
     clearTimeout(minuterie);
     liaison = provisoire = demande = demandeTel = null;
+    if (effacer) await PR.fichiers.effacer();
     // Les autorisations des téléphones sont gardées : elles pourront encore être coupées une par une
     for (const k of ['jetons', 'secret', 'demande', 'provisoire', 'demandeTel'].concat(effacer ? ['base', 'cle', 'derniere', 'journal', 'copies', 'telephones'] : [])) await coffre.effacer(k);
     if (effacer) { cle = ''; telephones = []; PR.store.reset(); env.surDonnees(); }
@@ -393,23 +375,24 @@
   }
 
   // ----- Démarrage ---------------------------------------------------------------------------------------------------------------
-  /** Reprend la liaison enregistrée. options : occupe, surDonnees, surEtat, coffre et maintenant (tests), delai. */
+  /** Reprend la liaison enregistrée. options : occupe, surDonnees, surEtat, delai ; coffre, coffreDocuments et maintenant (tests). */
   async function demarrer(options = {}) {
     env = Object.assign(env, options);
-    coffre = options.coffre || coffreNavigateur(PR.serviceData.cle + '-synchro');
+    coffre = options.coffre || PR.coffre.ouvrir(PR.serviceData.cle + '-synchro');
+    await PR.fichiers.demarrer({ coffre: options.coffreDocuments || PR.coffre.ouvrir(PR.serviceData.cle + '-documents'), maintenant: env.maintenant, surEtat: () => env.surEtat(etat) }).catch(e => console.error('[documents]', e));
     const [jetons, secret] = [await coffre.lire('jetons'), await coffre.lire('secret')];
     cle = (await coffre.lire('cle')) || '';
     etat.derniere = await coffre.lire('derniere'); provisoire = (await coffre.lire('provisoire')) || null; demande = (await coffre.lire('demande')) || null;
     telephones = (await coffre.lire('telephones')) || []; demandeTel = (await coffre.lire('demandeTel')) || null;
     PR.store.onChange(() => { if (!liaison || interne) return; if (etat.phase === 'ok') poser('attente'); if (['ok', 'attente', 'horsligne'].includes(etat.phase)) planifier(env.delai); else if (enCours) relancer = true; });
-    if (!jetons || !secret) return poser('absente');
+    if (!jetons || !secret) { PR.fichiers.echanger(null); return poser('absente'); }
     liaison = { jetons, secret };
     etat.aVerifier = (await journal()).filter(x => x.conflit && !x.vu).length;
     return synchroniser();
   }
 
   PR.synchro = {
-    demarrer, synchroniser, planifier, etat: () => etat, liee: () => !!liaison, occupee: () => !!enCours, appareil,
+    demarrer, synchroniser, planifier, acces, etat: () => etat, liee: () => !!liaison, occupee: () => !!enCours, appareil,
     demander, validerCode, validerLien, terminer, liaisonEnCours, abandonner, cleApp: () => cle,
     choisir, saisirMotDePasse, oublierMotDePasse, changerMotDePasse, delier, revoquer, lireLien,
     demanderTelephone, validerCodeTelephone, abandonnerTelephone, couperTelephone, lienTelephone, demandeTelephone: () => (demandeTel ? demandeTel.adresse : ''), telephones: () => telephones.map(({ id, le }) => ({ id, le })),

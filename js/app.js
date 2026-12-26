@@ -7,7 +7,7 @@
   'use strict';
   const { $, $$, esc, pad, fmt, toast } = PR.ui;
 
-  const VERSION = '1.2.1';
+  const VERSION = '1.3.0';
   const THEME_KEY = PR.serviceData.cle + '-theme';
 
   // ----- Menu (colonne de gauche) ----------------------------------------
@@ -157,11 +157,12 @@
   // ----- Import / Export (barre du haut) -----------------------------------
   function initImportExport() {
     $('#btnExport').addEventListener('click', () => PR.modules.donnees.exporter());
-    $('#btnImport').addEventListener('click', () => $('#fileImport').click());
+    $('#btnImport').addEventListener('click', () => PR.modules.donnees.choisir());
     $('#fileImport').addEventListener('change', e => {
-      if (e.target.files[0]) PR.modules.donnees.importer(e.target.files[0], route);
-      e.target.value = '';
+      const l = Array.from(e.target.files); e.target.value = '';
+      if (l.length) PR.modules.donnees.importer(l, route);
     });
+    $('#fileDocuments').addEventListener('change', e => { const l = Array.from(e.target.files); e.target.value = ''; PR.documentsImportes.importer(l); });
   }
 
   // ----- Démarrage -------------------------------------------------------

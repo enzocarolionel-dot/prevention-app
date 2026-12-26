@@ -68,7 +68,7 @@
     const parties = [b.enseignants && 'les noms et coordonnées de ' + pluriel(b.enseignants, 'enseignant'), b.notes && pluriel(b.notes, 'note'), 'les agents affectés', b.mois && 'le planning de ' + b.mois + ' mois'].filter(Boolean);
     if (!confirmer('Effacer les données personnelles de ' + annee + ' ?\n\nSeront effacés, sur tous vos appareils : ' + parties.join(', ') + '.\nSeront conservés : les classes, les effectifs, les séances et les statistiques (sans le détail par agent).'
       + (b.ouvertes ? '\n\nAttention : ' + pluriel(b.ouvertes, 'séance') + ' de cette année ' + (b.ouvertes > 1 ? 'ne sont pas clôturées.' : 'n\'est pas clôturée.') : '')
-      + '\n\nÀ supprimer ensuite à la main : les sauvegardes et les tableaux exportés, y compris dans le dossier « sauvegardes » de l\'application.'
+      + '\n\nÀ supprimer ensuite à la main : ' + (b.importes ? pluriel(b.importes, 'document') + ' (Bibliothèque d\'outils, onglet « Documents importés »), ' : '') + 'les sauvegardes et les tableaux exportés, y compris dans le dossier « sauvegardes » de l\'application.'
       + '\n\nC\'est définitif. Si ces noms doivent être gardés, exporter d\'abord une sauvegarde.')) return;
     const r = P.effacer(db, annee, isoDate(new Date()));
     if (!r.ok) { toast(r.raison); return; }

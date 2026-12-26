@@ -40,7 +40,8 @@
     seances: ['Séance', { annee: texte, classeIds: v => Array.isArray(v) && v.every(identifiant), actionId: renvoi, moduleId: renvoi, date, heure, equipeId: renvoi, agentIds: renvois,
       statut: v => ['a_planifier', 'a_venir', 'realise', 'reporte', 'annule'].includes(v), note: texte, historique }],
     statuts: ['Statut', LIBRES('libelle')],
-    documents: ['Outil', Object.assign(LIBRES('titre', 'annee', 'chemin', 'notes', 'source'), { type: renvoi, groupe: renvoi, etat: renvoi, actionId: renvoi, moduleId: renvoi, modeleId: renvoi, taille: nombre, date, annuel: vraiFaux, donneesPerso: vraiFaux, actif: vraiFaux })],
+    documents: ['Outil', Object.assign(LIBRES('titre', 'annee', 'chemin', 'notes', 'source'), { type: renvoi, groupe: renvoi, etat: renvoi, actionId: renvoi, moduleId: renvoi, modeleId: renvoi, taille: nombre, date, annuel: vraiFaux, donneesPerso: vraiFaux, actif: vraiFaux,
+      fichier: v => v == null || PR.documentsRegles.fichierValide(v) })], // document importé : son nom de dépôt ne doit pas pouvoir désigner autre chose dans Dropbox
     planning: ['Planning', { agents: v => objet(v) && Object.keys(v).every(identifiant) && Object.values(v).every(l => Array.isArray(l) && l.length <= 31 && l.every(texte)) }]
   };
   const LIBELLES = { classeIds: 'classes', actionId: 'action', moduleId: 'module', equipeId: 'équipe', agentIds: 'agents', ecoleId: 'école', eleves: 'effectif', categorie: 'catégorie', agents: 'jours', annee: 'année' };

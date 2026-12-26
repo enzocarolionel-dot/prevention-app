@@ -55,11 +55,15 @@
     if (effacee(db, annee)) return 'effacee';
     return annee === db.annee ? 'affichee' : 'effacable';
   }
+  /** Documents importés signalés « données personnelles ». L'application ne lit pas leur contenu : c'est l'utilisateur qui le dit. */
+  const sensibles = db => db.documents.filter(d => d.donneesPerso && PR.documentsRegles.estImporte(d));
+  /** Ceux dont l'année est terminée : à supprimer s'ils ne servent plus. */
+  const documentsFinis = (db, today) => sensibles(db).filter(d => PR.documentsRegles.anneeValide(d.annee) && today > PR.annees.bornes(d.annee).fin);
   /** Ce qui sera effacé, pour la question posée avant. */
   function bilan(db, annee) {
     const a = PR.annees.liste(db).find(x => x.id === annee) || { classes: [], seances: [] };
     return { enseignants: a.classes.filter(c => remplie(c.enseignant)).length, notes: a.seances.filter(s => s.note).length, mois: moisDe(db, annee).length,
-      ouvertes: a.seances.filter(s => s.statut === 'a_venir' || s.statut === 'reporte').length, fichiers: db.documents.filter(d => d.donneesPerso && d.annee === annee && d.chemin).length };
+      ouvertes: a.seances.filter(s => s.statut === 'a_venir' || s.statut === 'reporte').length, fichiers: db.documents.filter(d => d.donneesPerso && d.annee === annee && d.chemin).length, importes: sensibles(db).filter(d => d.annee === annee).length };
   }
   function effacer(db, annee, today) {
     const e = etat(db, annee, today);
@@ -80,8 +84,8 @@
   /** Personnes citées dans les données, pour la page Import / Export. */
   function inventaire(db) {
     const mois = db.planning.map(m => m.id).sort();
-    return { enseignants: PR.annees.toutes(db, 'classes').filter(c => remplie(c.enseignant)).length, agents: db.agents.length, directions: db.ecoles.filter(e => e.directeur).length, planningDe: mois[0] || '', planningA: mois[mois.length - 1] || '' };
+    return { enseignants: PR.annees.toutes(db, 'classes').filter(c => remplie(c.enseignant)).length, agents: db.agents.length, directions: db.ecoles.filter(e => e.directeur).length, documents: sensibles(db).length, planningDe: mois[0] || '', planningA: mois[mois.length - 1] || '' };
   }
 
-  PR.protection = { NEUTRE, arrets, neutraliserArrets, lireCode, notesSante, etat, effacee, bilan, effacer, moisEfface, inventaire };
+  PR.protection = { NEUTRE, arrets, neutraliserArrets, lireCode, notesSante, etat, effacee, bilan, effacer, moisEfface, inventaire, documentsFinis };
 })(typeof window !== 'undefined' ? (window.PR = window.PR || {}) : (globalThis.PR = globalThis.PR || {}));

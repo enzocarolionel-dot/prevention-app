@@ -43,8 +43,8 @@
 
   /**
    * Fenêtre de formulaire.
-   * opts = { titre, html (champs), valider: FormData → {ok, erreurs} | Promise, libelleOk,
-   *          large (fenêtre élargie), surFermeture (appelée après fermeture, enregistrement ou abandon) }
+   * opts = { titre, html (champs), valider: FormData → {ok, erreurs}, libelleOk, libelleFermer, large (fenêtre élargie),
+   *          sansFocus (ne pas ouvrir le clavier du téléphone), surFermeture (appelée après fermeture, enregistrement ou abandon) }
    * Les erreurs s'affichent sous les champs portant data-err="cle".
    */
   function formDialog(opts) {
@@ -56,7 +56,7 @@
           <button type="button" class="icon-btn-plain" data-close aria-label="Fermer">✕</button></header>
         <div class="dialog-body">${opts.html}</div>
         <footer class="dialog-foot">
-          <button type="button" class="btn" data-close>Annuler</button>
+          <button type="button" class="btn" data-close>${esc(opts.libelleFermer || 'Annuler')}</button>
           <button type="submit" class="btn btn-primary">${esc(opts.libelleOk || 'Enregistrer')}</button>
         </footer>
       </form>`;
@@ -81,7 +81,7 @@
     });
     dlg.showModal();
     const firstInput = $('input:not([type=hidden]),select,textarea', dlg);
-    if (firstInput) firstInput.focus();
+    if (firstInput && !opts.sansFocus) firstInput.focus();
     return dlg;
   }
 

@@ -45,7 +45,12 @@
     return n('classes') + ' classes et ' + n('seances') + ' séances' + (isNaN(le) ? '' : ', enregistrées le ' + le.toLocaleDateString('fr-FR') + ' à ' + le.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', 'h'));
   }
 
-  async function importer(file, apres) {
+  /** Bouton d'import : accept limite les fichiers proposés ('' : tous, et plusieurs à la fois). */
+  function choisir(accept) { const x = $('#fileImport'); x.accept = accept || ''; x.multiple = !accept; x.click(); }
+  /** Une sauvegarde ou un tableau connu est repris dans les données ; tout autre fichier est un document, pour la bibliothèque. */
+  async function importer(fichiers, apres) {
+    const file = fichiers[0], ranger = () => PR.documentsImportes.importer(fichiers);
+    if (fichiers.length > 1 || !/\.(json|xlsx|xlsm|xls)$/i.test(file.name)) { ranger(); return; }
     try {
       if (/\.xls$/i.test(file.name)) throw new Error('ancien format .xls, l\'enregistrer d\'abord en .xlsx dans Excel');
       if (/\.(xlsx|xlsm)$/i.test(file.name)) {
@@ -63,7 +68,8 @@
       toast('Import réussi');
       apres();
     } catch (e) {
-      toast('Import refusé : ' + e.message);
+      if (!/\.json$/i.test(file.name) && confirmer('Les données de ce tableau ne peuvent pas être reprises : ' + e.message.replace(/\.$/, '') + '.\n\nVoulez-vous le garder dans la bibliothèque, comme simple document ?')) ranger();
+      else toast('Import refusé : ' + e.message);
     }
   }
 
@@ -145,13 +151,14 @@
   /** Personnes citées, et ce qui peut être allégé : arrêts maladie, notes sur la santé, années terminées. */
   function blocProtection(db) {
     const P = PR.protection, i = P.inventaire(db), n = P.arrets(db), notes = P.notesSante(db), finies = PR.annees.liste(db).filter(a => ['effacable', 'affichee'].includes(P.etat(db, a.id, isoDate(new Date()))));
-    const an = m => m.slice(5) + '/' + m.slice(0, 4);
+    const an = m => m.slice(5) + '/' + m.slice(0, 4), vieux = P.documentsFinis(db, isoDate(new Date()));
     return `<div class="card" id="protection"><h2>Protection des données</h2>
-      <p>Personnes citées : <b>${pluriel(i.enseignants, 'enseignant')}</b> (nom, téléphone, e-mail), <b>${pluriel(i.agents, 'agent')}</b>${i.planningDe ? ` (planning de ${an(i.planningDe)} à ${an(i.planningA)})` : ''}${i.directions ? ` et ${pluriel(i.directions, 'direction')} d'école` : ''}. Aucun élève.</p>
+      <p>Personnes citées : <b>${pluriel(i.enseignants, 'enseignant')}</b> (nom, téléphone, e-mail), <b>${pluriel(i.agents, 'agent')}</b>${i.planningDe ? ` (planning de ${an(i.planningDe)} à ${an(i.planningA)})` : ''}${i.directions ? ` et ${pluriel(i.directions, 'direction')} d'école` : ''}. Aucun élève.${i.documents ? ` Documents importés signalés « données personnelles » : <b>${i.documents}</b>.` : ''}</p>
       ${n ? `<div class="a-alleger"><p><b>Arrêts maladie.</b> ${n > 0 ? `Le planning en précise ${pluriel(n, 'jour')}.` : 'Le planning peut les préciser.'} L'application a seulement besoin de savoir que l'agent est absent.</p><button class="btn btn-sm" id="dArrets">Remplacer par « Absence »</button></div>` : ''}
       ${notes.length ? `<div class="a-alleger"><p><b>Notes sur la santé d'une personne.</b> À reformuler sans le motif, par exemple « Enseignante absente » : ${notes.slice(0, 6).map(x => `<a href="${esc(x.lien)}">${esc(x.texte)}</a>`).join(', ')}${notes.length > 6 ? ' et ' + (notes.length - 6) + ' autres' : ''}.</p></div>` : ''}
       ${finies.length ? `<div class="a-alleger"><p><b>Année${finies.length > 1 ? 's' : ''} terminée${finies.length > 1 ? 's' : ''} : ${esc(finies.map(a => a.id).join(', '))}.</b> Les noms et coordonnées ne servent plus : ils peuvent être effacés sans toucher aux statistiques.</p><a class="btn btn-sm" href="#/annees">Ouvrir Années scolaires</a></div>` : ''}
-      ${n || notes.length || finies.length ? '' : '<p><b class="ok-txt">✓ Rien à alléger.</b></p>'}
+      ${vieux.length ? `<div class="a-alleger"><p><b>Documents importés d'une année terminée.</b> Ils contiennent des données personnelles : ${vieux.slice(0, 6).map(d => esc(d.titre)).join(', ')}${vieux.length > 6 ? ' et ' + (vieux.length - 6) + ' autres' : ''}. S'ils ne servent plus, supprimez-les.</p><a class="btn btn-sm" href="#/documents?groupe=importe">Ouvrir les documents importés</a></div>` : ''}
+      ${n || notes.length || finies.length || vieux.length ? '' : '<p><b class="ok-txt">✓ Rien à alléger.</b></p>'}
       <p class="small muted">Les fichiers exportés contiennent ces noms et coordonnées : les garder sur un support du service, et les supprimer quand ils ne servent plus.</p></div>`;
   }
 
@@ -163,6 +170,11 @@
       <div class="page-head"><div><h1>Import / Export</h1><p>Année affichée : ${esc(db.annee)} · dernière modification : ${esc(maj)}</p></div></div>
       ${blocResultat()}
       <div class="grid two-cols-even">
+        <div class="card">
+          <h2>Importer un document</h2>
+          <p>PDF, Word, Excel, PowerPoint, photo… Il est rangé dans la <a href="#/documents?groupe=importe">bibliothèque</a>${PR.synchro.liee() ? ' et arrive aussi, chiffré, sur vos autres appareils' : ''}.</p>
+          <button class="btn btn-primary" id="dDocument">⭳ Choisir un document</button>
+        </div>
         <div class="card">
           <h2>Importer un tableau Excel</h2>
           <p>Tableau <b>Mobilipass</b> (planning et recensement) ou <b>planning de service</b>, au format .xlsx. Un aperçu des différences s'affiche : rien n'est modifié avant votre accord.</p>
@@ -180,7 +192,7 @@
         </div>
         <div class="card">
           <h2>Sauvegarder</h2>
-          <p>Fichier JSON contenant toutes les données (écoles, classes, agents, séances, toutes les années, liste des outils). Les fichiers de la bibliothèque n'y sont pas inclus.</p>
+          <p>Fichier JSON contenant toutes les données (écoles, classes, agents, séances, toutes les années, liste des outils). Les fichiers de la bibliothèque, même importés, n'y sont pas inclus.</p>
           <button class="btn btn-primary" id="dExport">⭱ Exporter les données</button>
         </div>
         <div class="card">
@@ -198,7 +210,9 @@
       </div>
 `;
     $('#dExport', root).addEventListener('click', exporter);
-    ['#dImport', '#dExcel'].forEach(s => $(s, root).addEventListener('click', () => $('#fileImport').click()));
+    $('#dDocument', root).addEventListener('click', PR.documentsImportes.choisir);
+    $('#dExcel', root).addEventListener('click', () => choisir('.xlsx,.xlsm,.xls'));
+    $('#dImport', root).addEventListener('click', () => choisir('.json'));
     const sel = $('#fExport select', root), csv = $('[data-format=csv]', root);
     sel.addEventListener('change', () => { csv.disabled = T[sel.value][1].length > 1; });
     $$('[data-format]', root).forEach(b => b.addEventListener('click', () => exporterTableau(sel.value, b.dataset.format)));
@@ -218,5 +232,5 @@
   }
 
   PR.modules = PR.modules || {};
-  PR.modules.donnees = { telecharger, render, exporter, importer, exporterTableau, apercuOuvert: () => !!enCours };
+  PR.modules.donnees = { telecharger, render, exporter, choisir, importer, exporterTableau, apercuOuvert: () => !!enCours };
 })(window.PR = window.PR || {});

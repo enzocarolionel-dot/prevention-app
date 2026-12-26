@@ -285,7 +285,7 @@
   // ----- Textes pour l'utilisateur ------------------------------------------------------------------------
   const NOMS = {
     seances: ['séance', 'séances'], classes: ['classe', 'classes'], ecoles: ['école', 'écoles'], agents: ['agent', 'agents'],
-    documents: ['outil', 'outils'], planning: ['mois de planning', 'mois de planning'], annees: ['année scolaire', 'années scolaires'], reglages: ['réglage', 'réglages']
+    documents: ['document', 'documents'], planning: ['mois de planning', 'mois de planning'], annees: ['année scolaire', 'années scolaires'], reglages: ['réglage', 'réglages']
   };
   /** « 2 séances, 1 classe » ; les référentiels techniques sont regroupés sous « autres ». */
   function resumer(e) {
@@ -315,7 +315,7 @@
     if (c === 'planning') return 'Planning de ' + MOIS[Number(id.slice(5)) - 1] + ' ' + id.slice(0, 4);
     if (c === 'annees') return 'Année ' + id;
     if (c === 'reglages') return 'Réglages';
-    return c === 'classes' ? 'Classe : ' + nomClasse(plat, id) : c === 'ecoles' ? 'École ' + (f.nom || f.id) : c === 'agents' ? 'Agent ' + (f.nom || f.id) : c === 'documents' ? 'Outil : ' + (f.titre || f.id) : f.libelle || f.nom || c;
+    return c === 'classes' ? 'Classe : ' + nomClasse(plat, id) : c === 'ecoles' ? 'École ' + (f.nom || f.id) : c === 'agents' ? 'Agent ' + (f.nom || f.id) : c === 'documents' ? 'Document : ' + (f.titre || f.id) : f.libelle || f.nom || c;
   }
   /** Fiches changées entre deux jeux de données complets, une phrase par fiche : « Séance S05 du 05/01/2027 : Camus (CP, NOM) → note ». */
   function detailler(avant, apres, max = 8) {

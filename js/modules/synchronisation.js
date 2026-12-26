@@ -8,7 +8,7 @@
  */
 (function (PR) {
   'use strict';
-  const { $, $$, esc, toast, confirmer } = PR.ui;
+  const { $, $$, esc, toast, confirmer, pluriel } = PR.ui;
   const S = PR.synchro, C = PR.chiffrement;
   const DUREE_CODE = 180000; // le code QR disparaît au bout de 3 minutes
 
@@ -38,13 +38,22 @@
   function presentation(e) {
     if (e.phase === 'ok' && e.aVerifier) return ['alerte', e.aVerifier + ' à vérifier', e.aVerifier + ' point' + (e.aVerifier > 1 ? 's' : '') + ' à vérifier'];
     if (e.phase === 'attente' && e.message) return ['attente', 'À recevoir', 'Des données sont arrivées'];
+    const d = PR.fichiers.etat();
+    if (e.phase === 'ok' && d.n) return d.envoi ? ['encours', 'Envoi…', 'Envoi d\'un document'] : d.probleme && !d.probleme.passager ? ['alerte', 'À vérifier', 'Document non envoyé'] : ['attente', 'À envoyer', pluriel(d.n, 'document') + ' à envoyer'];
     return PHASES[e.phase] || PHASES.erreur;
+  }
+  /** Documents importés sur cet appareil : ce qui part, ce qui attend, ce qui bloque. */
+  function phraseDocuments() {
+    const { n, octets, envoi, probleme } = PR.fichiers.etat(), taille = PR.documentsRegles.tailleEnClair(octets), bloque = probleme && !probleme.passager;
+    if (envoi) return `Document en cours d'envoi : « ${envoi} »${n > 1 ? ', puis ' + pluriel(n - 1, 'autre') : ''} (${taille}). Gardez l'application ouverte.`;
+    return [n ? `${pluriel(n, 'document')} à envoyer (${taille})${bloque ? '.' : ' : ' + (n > 1 ? 'ils partiront' : 'il partira') + ' tout seul' + (n > 1 ? 's' : '') + ', application ouverte, dès que le réseau le permet.'}` : '', bloque ? (n ? '' : 'Documents importés : ') + probleme.message : ''].filter(Boolean).join(' ');
   }
   /** Appelée par le moteur à chaque changement d'état. */
   function surEtat() {
     const e = S.etat(), p = presentation(e);
     const lien = $('#syncState'), bouton = $('#btnSync');
     if (lien) { lien.textContent = '● ' + p[1]; lien.className = 'sync-state sync-' + p[0]; lien.title = p[2]; }
+    PR.documentsImportes.surEtat();
     if (bouton) { bouton.className = 'icon-btn sync-btn sync-' + p[0]; bouton.title = 'Synchronisation : ' + p[2].toLowerCase(); bouton.setAttribute('aria-label', bouton.title); }
     const page = $('#syncPage'), bloc = $('#syncEtat');
     if (!page || travail) return;
@@ -60,8 +69,8 @@
   const saisie = () => !travail && $$('#syncPage input').some(i => i.type !== 'url' && i.type !== 'checkbox' && i.value && i.value !== i.defaultValue);
 
   function blocEtat(e) {
-    const p = presentation(e);
-    return `<p class="sync-titre sync-${p[0]}"><span aria-hidden="true">●</span> ${esc(p[2])}</p><p>${esc(explication(e))}</p>
+    const p = presentation(e), docs = phraseDocuments();
+    return `<p class="sync-titre sync-${p[0]}"><span aria-hidden="true">●</span> ${esc(p[2])}</p><p>${esc(explication(e))}</p>${docs ? `<p id="syncDocuments">${esc(docs)}</p>` : ''}
       <button class="btn btn-primary" id="syncMaintenant"${e.phase === 'encours' ? ' disabled' : ''}>Synchroniser maintenant</button>`;
   }
   function brancherEtat(bloc) { const b = $('#syncMaintenant', bloc); if (b) b.addEventListener('click', () => S.synchroniser()); }
@@ -99,7 +108,7 @@
         <p class="small muted">Vous n'avez pas encore réglé la synchronisation sur l'ordinateur ? Commencez par lui.</p>
         <button class="btn btn-sm" id="sansQr">Je ne peux pas scanner le code</button></div>`;
     const seul = PR.donnees.vide && etape === 'motdepasse';
-    const intro = PR.donnees.vide ? '' : '<div class="card"><p>Vos données restent sur chaque appareil. Pour passer de l\'un à l\'autre, elles voyagent par votre Dropbox dans <b>un fichier chiffré, illisible sans votre mot de passe</b>. La mise en route se fait une seule fois, puis tout est automatique.</p></div>';
+    const intro = PR.donnees.vide ? '' : '<div class="card"><p>Vos données restent sur chaque appareil. Pour passer de l\'un à l\'autre, elles voyagent par votre Dropbox, comme vos documents importés, <b>chiffrées et illisibles sans votre mot de passe</b>. La mise en route se fait une seule fois, puis tout est automatique.</p></div>';
     return messageErreur() + intro + `<ol class="etapes">
       ${seul ? '' : etapeCarte(1, 'Préparer Dropbox', etape === 'debut', etape !== 'debut', formCle())}
       ${seul ? '' : etapeCarte(2, 'Autoriser l\'application', etape === 'code', etape === 'motdepasse', l ? formCode(l) : '')}
@@ -225,11 +234,11 @@
       <details${a ? '' : ' open'}><summary class="small">Adresse de l'application du téléphone</summary><form id="formAdresse" class="sync-form"><input type="url" name="adresse" aria-label="Adresse de l'application du téléphone" value="${esc(a)}" placeholder="https://…"><button class="btn btn-sm">Enregistrer</button></form></details></div>`;
   }
   const reglages = () => `<details class="card" id="syncReglages"${volet === 'reglages' ? ' open' : ''}><summary>Réglages</summary>
-      <dl class="fiche mt"><dt>Appareil</dt><dd>${tel() ? 'Téléphone' : 'Ordinateur'}</dd><dt>Clé de l'application</dt><dd><code>${esc(S.cleApp())}</code></dd><dt>Fichier</dt><dd>${esc(PR.dropbox.FICHIER.slice(1))}, dans le dossier de l'application (« Applications » ou « Apps » dans votre Dropbox)</dd></dl>
+      <dl class="fiche mt"><dt>Appareil</dt><dd>${tel() ? 'Téléphone' : 'Ordinateur'}</dd><dt>Clé de l'application</dt><dd><code>${esc(S.cleApp())}</code></dd><dt>Fichier</dt><dd>${esc(PR.dropbox.FICHIER.slice(1))}, et ${esc(PR.dropbox.DOSSIER.slice(1))} pour les documents importés, dans le dossier de l'application (« Applications » ou « Apps » dans votre Dropbox)</dd></dl>
       <h3 class="mt">Changer le mot de passe</h3><form id="formChanger" class="sync-form"><label for="s-n1">Nouveau mot de passe</label>${champMdp('s-n1', 'n1', 'new-password')}<label for="s-n2">Le même, une seconde fois</label>${champMdp('s-n2', 'n2', 'new-password')}
         <div class="sync-actions"><button class="btn">Changer</button><button type="button" class="btn" data-proposer>Proposer un mot de passe</button></div></form>
       <p class="small muted">Il sera demandé une fois sur vos autres appareils.</p>
-      ${PR.donnees.vide ? `<h3 class="mt">Rendre ou changer de téléphone</h3><p class="small">Efface les données et la liaison de ce téléphone. Celles de l'ordinateur ne changent pas.</p><button class="btn btn-danger-ghost" id="effacer">Effacer ce téléphone</button>`
+      ${PR.donnees.vide ? `<h3 class="mt">Rendre ou changer de téléphone</h3><p class="small">Efface les données, les documents et la liaison de ce téléphone. Ceux de l'ordinateur ne changent pas.</p><button class="btn btn-danger-ghost" id="effacer">Effacer ce téléphone</button>`
     : `<h3 class="mt">Téléphone perdu ou volé</h3><p class="small">${S.telephones().length ? 'Dans « Téléphones autorisés », plus haut, cliquez sur <b>Couper son accès</b> : il ne recevra plus rien et cet ordinateur reste relié.' : 'Coupez tous les accès : le téléphone ne recevra plus rien.'} Les données déjà reçues restent sur le téléphone : effacez-le aussi à distance, depuis votre compte Google.</p>
       <p class="small">Un téléphone relié avant la version 0.9 partage l'autorisation de cet ordinateur. Pour lui, il faut couper tous les accès, puis relier cet ordinateur de nouveau (deux minutes).</p><button class="btn btn-danger-ghost" id="revoquer">Couper tous les accès</button>
       <h3 class="mt">Arrêter la synchronisation</h3><p class="small">Cet ordinateur garde ses données et n'échange plus.</p><button class="btn btn-danger-ghost" id="delier">Délier cet ordinateur</button>`}</details>`;
@@ -258,7 +267,10 @@
     b('#relierDeNouveau', () => faire(() => refaire(() => S.delier(false))));
     b('#revoquer', () => { if (confirmer('Couper l\'accès à Dropbox pour tous les téléphones et pour cet ordinateur ?')) faire(async () => { await refaire(S.revoquer); toast('Accès coupés'); }); });
     b('#delier', () => { if (confirmer('Arrêter la synchronisation sur cet ordinateur ? Ses données sont conservées.')) faire(() => S.delier(false)); });
-    b('#effacer', () => { const reste = ['attente', 'horsligne', 'erreur'].includes(S.etat().phase) ? ' Attention : des changements n\'ont pas encore été envoyés, ils seront perdus.' : ''; if (confirmer('Effacer toutes les données de ce téléphone ?' + reste)) faire(async () => { await S.delier(true); volet = ''; toast('Téléphone effacé'); }); });
+    b('#effacer', () => {
+      const n = PR.fichiers.etat().n, quoi = [['attente', 'horsligne', 'erreur'].includes(S.etat().phase) ? 'des changements' : '', n ? pluriel(n, 'document') : ''].filter(Boolean).join(' et ');
+      if (confirmer('Effacer toutes les données de ce téléphone ?' + (quoi ? ' Attention, pas encore envoyé, donc perdu : ' + quoi + '.' : ''))) faire(async () => { await S.delier(true); volet = ''; toast('Téléphone effacé'); });
+    });
     f('#formAdresse', fd => {
       const a = String(fd.get('adresse')).trim();
       if (a && !PR.controle.adresseSure(a)) { erreur = 'Adresse attendue : https://…/'; redessiner(); return; }

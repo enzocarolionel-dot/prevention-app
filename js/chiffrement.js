@@ -3,6 +3,7 @@
  * Dropbox ne reçoit que ce fichier : données compressées, puis chiffrées (AES-256-GCM) avec une clé tirée du mot de passe
  * (PBKDF2-SHA-256, 600 000 tours, sel aléatoire). Le mot de passe n'est enregistré nulle part ; la clé reste sur l'appareil,
  * sous une forme que l'application peut utiliser mais pas relire.
+ * Un document importé a sa propre clé, tirée au hasard et gardée dans sa fiche, donc dans les données que protège le mot de passe.
  */
 (function (PR) {
   'use strict';
@@ -74,5 +75,22 @@
     return new TextDecoder().decode(await passer(new Uint8Array(clair), new DecompressionStream('gzip')));
   }
 
-  PR.chiffrement = { TOURS, nettoyer, verifierMotDePasse, proposerMotDePasse, nouveauSel, deriver, chiffrer, dechiffrer, lireEntete, aleatoire, base64url, deBase64url, enBase64, erreur };
+  // ----- Documents importés -------------------------------------------------------------------------
+  const MARQUE = 'PRDOC1', TETE = MARQUE.length + 12, SURPOIDS = TETE + 16; // marque, tirage au hasard, contrôle d'AES-GCM
+  const cleDocument = (cle, usage) => crypto.subtle.importKey('raw', deBase64url(cle), 'AES-GCM', false, [usage]);
+  const aad = depot => new TextEncoder().encode(MARQUE + depot); // un document ne peut pas être mis à la place d'un autre
+  async function chiffrerOctets(octets, cle, depot) {
+    const iv = aleatoire(12), code = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad(depot) }, await cleDocument(cle, 'encrypt'), octets));
+    const r = new Uint8Array(TETE + code.length);
+    r.set(new TextEncoder().encode(MARQUE)); r.set(iv, MARQUE.length); r.set(code, TETE);
+    return r;
+  }
+  async function dechiffrerOctets(code, cle, depot) {
+    try {
+      if (new TextDecoder().decode(code.subarray(0, MARQUE.length)) !== MARQUE) throw new Error('marque');
+      return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: code.slice(MARQUE.length, TETE), additionalData: aad(depot) }, await cleDocument(cle, 'decrypt'), code.subarray(TETE)));
+    } catch (e) { throw erreur('format', 'Ce document est abîmé : il ne peut pas être ouvert.'); }
+  }
+
+  PR.chiffrement = { TOURS, SURPOIDS, nettoyer, verifierMotDePasse, proposerMotDePasse, nouveauSel, deriver, chiffrer, dechiffrer, lireEntete, chiffrerOctets, dechiffrerOctets, aleatoire, base64url, deBase64url, enBase64, erreur };
 })(typeof window !== 'undefined' ? (window.PR = window.PR || {}) : (globalThis.PR = globalThis.PR || {}));

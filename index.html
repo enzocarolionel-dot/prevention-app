@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.dropboxapi.com https://content.dropboxapi.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.dropboxapi.com https://content.dropboxapi.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>Prévention</title>
   <meta name="robots" content="noindex, nofollow">
@@ -31,12 +31,13 @@
       <div class="clock-date" id="clockDate"></div>
     </div>
     <div class="top-actions">
-      <button class="btn btn-ghost" id="btnImport" title="Importer un tableau Excel ou une sauvegarde JSON">⭳ Importer</button>
+      <button class="btn btn-ghost" id="btnImport" title="Importer un tableau Excel, un document ou une sauvegarde">⭳ Importer</button>
       <button class="btn btn-ghost" id="btnExport" title="Sauvegarder toutes les données (JSON)">⭱ Exporter</button>
       <a class="icon-btn sync-btn" id="btnSync" href="#/synchronisation" title="Synchronisation" aria-label="Synchronisation">⇄</a>
       <a class="icon-btn" id="btnAide" href="#/aide" title="Aide sur cette page" aria-label="Aide sur cette page">?</a>
       <button class="icon-btn" id="themeToggle" aria-label="Basculer thème clair / sombre" title="Thème jour / nuit">☾</button>
-      <input type="file" id="fileImport" accept=".json,.xlsx,.xlsm,.xls" hidden>
+      <input type="file" id="fileImport" multiple hidden>
+      <input type="file" id="fileDocuments" multiple hidden>
     </div>
   </header>
 
@@ -73,6 +74,8 @@
   <script src="js/export-regles.js"></script>
   <script src="js/chiffrement.js"></script>
   <script src="js/dropbox.js"></script>
+  <script src="js/coffre.js"></script>
+  <script src="js/fichiers.js"></script>
   <script src="js/qr.js"></script>
   <script src="js/aide-sujets.js"></script>
   <script src="js/lanceur.js"></script>
@@ -89,6 +92,7 @@
   <script src="js/modules/editions.js"></script>
   <script src="js/modules/statistiques.js"></script>
   <script src="js/modules/annees.js"></script>
+  <script src="js/modules/documents-importes.js"></script>
   <script src="js/modules/documents.js"></script>
   <script src="js/modules/donnees.js"></script>
   <script src="js/modules/synchronisation.js"></script>
