@@ -7,7 +7,7 @@
   'use strict';
   const { $, $$, esc, pad, fmt, toast } = PR.ui;
 
-  const VERSION = '1.2.0';
+  const VERSION = '1.2.1';
   const THEME_KEY = PR.serviceData.cle + '-theme';
 
   // ----- Menu (colonne de gauche) ----------------------------------------

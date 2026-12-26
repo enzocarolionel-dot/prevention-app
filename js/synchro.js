@@ -56,16 +56,18 @@
 
   // ----- Journal et copies de sécurité ------------------------------------------------------------------------
   const journal = async () => (await coffre.lire('journal')) || [];
-  async function noter(lignes) {
+  async function noter(lignes, encore = () => {}) {
     const tout = lignes.map(x => Object.assign({ id: C.base64url(C.aleatoire(6)) }, x)).concat(await journal());
+    encore();
     const signales = tout.filter(x => x.conflit || x.info).slice(0, MAX_SIGNALES), echanges = tout.filter(x => !x.conflit && !x.info).slice(0, MAX_ECHANGES);
     const j = tout.filter(x => signales.includes(x) || echanges.includes(x));
     await coffre.ecrire('journal', j);
     etat.aVerifier = j.filter(x => x.conflit && !x.vu).length;
   }
   /** Une copie par jour (la première), sur deux semaines ; les copies « importantes » (remplacement complet) s'ajoutent. */
-  async function copier(raison, importante) {
+  async function copier(raison, importante, encore = () => {}) {
     const texte = PR.store.exportJSON(), le = env.maintenant(), l = (await coffre.lire('copies')) || [];
+    encore();
     if (Y.estVide(PR.store.snapshot()) || (!importante && l.some(x => !x.importante && x.le.slice(0, 10) === le.slice(0, 10)))) return;
     const n = [{ le, raison, importante: !!importante, texte }].concat(l), jours = n.filter(x => !x.importante).slice(0, JOURS_COPIES), fortes = n.filter(x => x.importante).slice(0, 5);
     await coffre.ecrire('copies', jours.concat(fortes).sort((a, b) => b.le.localeCompare(a.le)));
@@ -101,7 +103,9 @@
     try { PR.store.remplacer(db, { dates: false }); } finally { interne = false; }
     env.surDonnees(recu);
   }
-  const connecter = () => PR.dropbox.client(liaison.jetons, async j => { liaison.jetons = j; await coffre.ecrire('jetons', j); });
+  /** À appeler après chaque attente d'un échange : un appareil délié ou effacé entre-temps ne reçoit et n'enregistre plus rien. */
+  const gardien = l => () => { if (liaison !== l) throw C.erreur('delie', 'Appareil délié pendant un échange.'); };
+  const connecter = () => { const l = liaison, encore = gardien(l); return PR.dropbox.client(l.jetons, async j => { encore(); l.jetons = j; await coffre.ecrire('jetons', j); }); };
   const nouvelleBase = (rev, donnees) => ({ rev, donnees, creeLe: (PR.store.snapshot().meta || {}).creeLe || '' });
   /** Numéro commun à tous les appareils qui échangent ces données : il dit, quand on relie un appareil, si ce sont bien les mêmes. */
   function marquer() {
@@ -113,17 +117,22 @@
 
   // ----- Un passage ------------------------------------------------------------------------------------------------
   async function passer() {
-    const client = connecter();
+    const l = liaison, encore = gardien(l), client = connecter();
     let recu = '', envoye = '', detailRecu = [], detailEnvoye = [];
     for (let essai = 0; essai < MAX_ESSAIS; essai++) {
+      if (!(await coffre.lire('jetons')) && liaison === l) liaison = null; // délié ou effacé depuis une autre fenêtre
       let base = await coffre.lire('base');
+      encore();
       if (base && base.donnees.schemaVersion < PR.seed.schemaVersion) base = Object.assign({}, base, { donnees: PR.store.migrate(base.donnees) });
       const distant = await client.etat();
+      encore();
       // 1. Un autre appareil a écrit (ou les données d'ici ont disparu) : recevoir et fusionner
       if (distant && (!base || distant.rev !== base.rev || Y.estVide(PR.store.snapshot()))) {
-        const lu = env.occupe() ? null : await recevoir(client, distant.rev, liaison.secret);
+        const lu = env.occupe() ? null : await recevoir(client, distant.rev, l.secret);
+        encore();
         if (env.occupe()) { quandLibre(); return poser('attente', { message: 'Des données sont arrivées : elles seront prises en compte à la fin de la saisie en cours.' }); }
-        await copier('Avant réception de données');
+        await copier('Avant réception de données', false, encore);
+        encore();
         // À partir d'ici et jusqu'à l'enregistrement, aucune attente : une saisie ne peut pas se glisser au milieu
         PR.store.relire();
         const local = PR.store.snapshot();
@@ -131,10 +140,12 @@
         else {
           const f = Y.fusionner(base.donnees, local, lu);
           if (f.versLocal.total || f.renumerotes.length) { recu = Y.resumer(f.versLocal); detailRecu = Y.detailler(local, f.donnees); appliquer(f.donnees, recu); }
-          await noter(lignesDe(f));
+          await noter(lignesDe(f), encore);
         }
+        encore();
         base = nouvelleBase(distant.rev, clone(lu));
         await coffre.ecrire('base', base);
+        encore();
       }
       // 2. Envoyer ce qui a changé ici
       PR.store.relire();
@@ -146,15 +157,22 @@
       if (distant && ecart && !ecart.total) break;
       const texte = JSON.stringify(ici);
       try {
-        const r = await client.ecrire(await C.chiffrer(texte, liaison.secret), distant ? distant.rev : null);
+        const paquet = await C.chiffrer(texte, l.secret);
+        encore();
+        const r = await client.ecrire(paquet, distant ? distant.rev : null);
+        encore();
         await coffre.ecrire('base', nouvelleBase(r.rev, JSON.parse(texte)));
         if (ecart && !Y.estVide(base.donnees)) { envoye = Y.resumer(ecart); detailEnvoye = Y.detailler(base.donnees, ici); } else envoye = 'toutes les données';
         break;
       } catch (e) { if (e.code !== 'conflit' || essai === MAX_ESSAIS - 1) throw e; }
     }
+    encore();
     const le = env.maintenant();
-    if (recu || envoye) await noter([{ le, recu, envoye, detailRecu, detailEnvoye }]);
-    await coffre.ecrire('derniere', le); etat.derniere = le;
+    if (recu || envoye) await noter([{ le, recu, envoye, detailRecu, detailEnvoye }], encore);
+    encore();
+    await coffre.ecrire('derniere', le);
+    encore();
+    etat.derniere = le;
     return poser('ok');
   }
 
@@ -172,9 +190,11 @@
     if (!liaison || (auto === true && bloquee())) return Promise.resolve(etat);
     if (enCours) { relancer = true; return enCours; }
     clearTimeout(minuterie);
+    const l = liaison;
     poser('encours');
     enCours = Promise.resolve().then(() => seul(passer))
-      .then(r => { if (!r) { planifier(10000); poser(etat.derniere ? 'ok' : 'attente'); } }, e => { poserErreur(e); if (horsLigne(e)) planifier(e.attendre ? e.attendre * 1000 : 60000); })
+      .then(r => { if (!r && liaison === l) { planifier(10000); poser(etat.derniere ? 'ok' : 'attente'); } },
+        e => { if (liaison !== l) { if (!liaison) poser('absente'); return; } poserErreur(e); if (horsLigne(e)) planifier(e.attendre ? e.attendre * 1000 : 60000); })
       .catch(e => console.error('[synchro]', e))
       .then(() => { enCours = null; if (relancer) { relancer = false; return synchroniser(true); } return etat; });
     return enCours;
