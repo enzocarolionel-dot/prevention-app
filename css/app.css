@@ -292,24 +292,28 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 .chip input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); }
 .chip input:focus-visible + span { outline: 3px solid #f5b400; outline-offset: 2px; }
 
-/* --- Agents & planning (v0.3) ----------------------------------------- */
+/* --- Agents & planning (v0.3, couleurs v1.2) --------------------------- */
+/* Couleurs du planning Excel du service. En bleu, l'agent travaille ; en orange, rouge ou violet, non. */
 :root {
-  --c-prevention: #1e5bb8; --c-prevention-bg: #dce8fb;
-  --c-service: #1d6b8f;    --c-service-bg: #e3f2f8;
-  --c-repos: #56647a;      --c-repos-bg: #eef1f5;
-  --c-conge: #176b3b;      --c-conge-bg: #dff3e7;
-  --c-absence: #c0262d;    --c-absence-bg: #fbe3e4;
-  --c-formation: #6d4cc2;  --c-formation-bg: #ece6fa;
-  --c-inconnu: #66738a;    --c-inconnu-bg: transparent;
+  --c-prevention: #000000; --c-prevention-bg: #00b0f0;
+  --c-service: #ffffff;    --c-service-bg: #1f3c88;
+  --c-repos: #000000;      --c-repos-bg: #ff8000;
+  --c-conge: #ffffff;      --c-conge-bg: #d50000;
+  --c-absence: #ffffff;    --c-absence-bg: #c026d3;
+  --c-formation: #7b1020;  --c-formation-bg: #f4a6b8;
+  --c-inconnu: #66738a;    --c-cadre: #0b1730; --c-cadre-int: #ffffff;
+  --c-dispo: #1e5bb8;      --c-dispo-bg: #dce8fb;
+  --c-indispo: #c0262d;    --c-indispo-bg: #fbe3e4;
 }
 [data-theme="dark"] {
-  --c-prevention: #8fb6f5; --c-prevention-bg: #1d3560;
-  --c-service: #7cc3e0;    --c-service-bg: #15334a;
-  --c-repos: #8c9ab0;      --c-repos-bg: #1a2438;
-  --c-conge: #6fd39a;      --c-conge-bg: #163a28;
-  --c-absence: #f28b90;    --c-absence-bg: #43191d;
-  --c-formation: #b9a3f0;  --c-formation-bg: #2c2350;
-  --c-inconnu: #8b98ad;
+  --c-service-bg: #3560c8;
+  --c-repos-bg: #d97a00;
+  --c-conge-bg: #8f0d0d;
+  --c-absence-bg: #7d1257;
+  --c-formation: #4a0a14;  --c-formation-bg: #e6a3b4;
+  --c-inconnu: #8b98ad;    --c-cadre: #ffffff; --c-cadre-int: #0b1730;
+  --c-dispo: #8fb6f5;      --c-dispo-bg: #1d3560;
+  --c-indispo: #f28b90;    --c-indispo-bg: #43191d;
 }
 .code { display: inline-block; font-size: 11.5px; font-weight: 650; padding: 2px 7px; border-radius: 6px; white-space: nowrap; }
 .code-prevention { background: var(--c-prevention-bg); color: var(--c-prevention); }
@@ -342,13 +346,14 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 .day-code { border: 0; border-radius: 8px; padding: 5px 2px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 1px; min-height: 48px; font: inherit; }
 .day-code .n { font-weight: 700; font-size: 13px; }
 .day-code .c { font-size: 10px; line-height: 1.1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.day-code.today { outline: 2px solid var(--accent); }
-.day-code.has-seance { box-shadow: inset 0 -4px 0 var(--c-prevention); }
+.day-code.today { outline: 3px solid var(--accent); outline-offset: 1px; }
+.pl-cell.affecte, .day-code.has-seance { box-shadow: inset 0 0 0 2px var(--c-cadre), inset 0 0 0 3px var(--c-cadre-int); }
+:is(.pl-cell button, .day-code):focus-visible { outline: 3px solid var(--c-cadre); outline-offset: -3px; box-shadow: inset 0 0 0 5px var(--c-cadre-int); }
 .day-code:hover { filter: brightness(.95); }
 
 /* Planning mensuel */
 .legende { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
-.affecte-leg { border: 2px solid var(--accent); }
+.affecte-leg { border: 2px solid var(--c-cadre); }
 .planning-wrap { padding: 0; overflow-x: auto; }
 .planning { border-collapse: collapse; width: 100%; font-size: 12.5px; }
 .planning th, .planning td { border-bottom: 1px solid var(--border); padding: 0; text-align: center; }
@@ -361,9 +366,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 .planning tr.lundi td, .planning tr.lundi th { border-top: 2px solid var(--border); }
 .planning tr.today .pl-jour { background: var(--sidebar-active); }
 .planning .pl-sep { width: 8px; background: var(--surface-2); }
-.pl-cell button { width: 100%; min-width: 64px; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 600; padding: 5px 2px; cursor: pointer; }
+.pl-cell button { width: 100%; min-width: 74px; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 600; padding: 5px; cursor: pointer; }
 .pl-cell button:hover { filter: brightness(.94); }
-.pl-cell.affecte { box-shadow: inset 0 0 0 2px var(--accent); }
+.planning .pl-cell { border-left: 1px solid var(--surface); border-bottom-color: var(--surface); }
 .pl-seances { text-align: left !important; padding: 2px 8px !important; min-width: 200px; }
 .pl-seance { display: block; text-decoration: none; color: var(--text); font-size: 12px; }
 .pl-seance.warn { color: var(--warn); }
@@ -372,8 +377,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 .chips-agents { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
 @media (min-width: 761px) { .chips-agents { justify-content: flex-start; } }
 .chip-agent { font-size: 12px; font-weight: 650; padding: 2px 8px; border-radius: 999px; }
-.chip-agent.ok { background: var(--c-prevention-bg); color: var(--c-prevention); }
-.chip-agent.ko { background: var(--c-absence-bg); color: var(--c-absence); text-decoration: line-through; }
+.chip-agent.ok { background: var(--c-dispo-bg); color: var(--c-dispo); }
+.chip-agent.ko { background: var(--c-indispo-bg); color: var(--c-indispo); text-decoration: line-through; }
 .choix-agents { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; margin-top: 4px; }
 .choix-agent { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
 .choix-agent .nom { flex: 1; font-weight: 600; }
@@ -385,6 +390,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
   .layout { background: none; }
   .content { padding: 0; }
   .planning-wrap { box-shadow: none; border: 0; overflow: visible; }
+  .pl-cell, .code { -webkit-print-color-adjust: exact; print-color-adjust: exact; } /* couleurs gardées sur le papier */
   @page { size: A4 landscape; margin: 10mm; }
 }
 
