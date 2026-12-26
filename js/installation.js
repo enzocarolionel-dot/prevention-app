@@ -1,5 +1,5 @@
 /*
- * Application du téléphone : installation sur l'écran d'accueil, ouverture sans réseau, mises à jour.
+ * Application du téléphone : installation sur l'écran d'accueil, passage dans Chrome, ouverture sans réseau, mises à jour.
  */
 (function (PR) {
   'use strict';
@@ -12,10 +12,24 @@
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); invite = e; redessiner(); });
   window.addEventListener('appinstalled', () => { invite = null; PR.app.toast('Application installée'); redessiner(); });
 
+  // Seul Chrome a été essayé. Un lien ou un code QR s'ouvre dans le navigateur habituel du téléphone, qui peut en être un autre.
+  const AUTRES = [['Avast', /avast/i], ['Firefox', /firefox/i], ['Samsung Internet', /SamsungBrowser|Samsung Internet/i], ['Opera', /\bOPR\/|Opera/], ['Edge', /\bEdgA?\/|Microsoft Edge/], ['Brave', /Brave/], ['DuckDuckGo', /DuckDuckGo/i], ['Navigateur Xiaomi', /MiuiBrowser/i]];
+  /** « Chrome », le nom d'un autre navigateur, ou '' s'il ne se présente pas. */
+  function navigateur() {
+    const marques = ((navigator.userAgentData || {}).brands || []).map(b => b.brand), autre = AUTRES.find(([, r]) => r.test(marques.concat(navigator.userAgent).join(' ')));
+    return autre ? autre[0] : marques.includes('Google Chrome') ? 'Chrome' : '';
+  }
+
   PR.installation = {
     proposable: () => !installee(),
     directe: () => !!invite,
-    async installer() { const i = invite; invite = null; if (i) { i.prompt(); await i.userChoice; } }
+    async installer() { const i = invite; invite = null; if (i) { i.prompt(); await i.userChoice; } },
+    navigateur,
+    /** Android : Chrome peut y être ouvert par un lien. Vrai aussi pour « Chrome », car un autre navigateur peut se présenter sous ce nom. */
+    passable: () => /Android/i.test(navigator.userAgent),
+    adresse: () => location.origin + location.pathname.replace(/index\.html$/, ''),
+    /** Lien « intent » d'Android : ouvre l'adresse dans Chrome, quel que soit le navigateur habituel. */
+    dansChrome(lien) { const u = new URL(lien); return `intent://${u.host}${u.pathname}${u.hash}#Intent;scheme=${u.protocol.slice(0, -1)};package=com.android.chrome;end`; }
   };
 
   /** Nouvelle version téléchargée : prise en compte quand l'utilisateur le veut, ou à la prochaine ouverture. */

@@ -348,10 +348,10 @@
 
   // ----- QR code pour le téléphone ----------------------------------------------------------------------------------------
   /** Lien d'installation : l'autorisation est après le « # », que le navigateur n'envoie à aucun serveur. Le mot de passe n'y est pas. */
-  function lienTelephone(adresse, id) {
-    const t = telephones.find(x => x.id === id);
-    return t ? adresse.replace(/#.*$/, '') + '#relier=' + C.base64url(new TextEncoder().encode(JSON.stringify([1, t.jetons.cleApp, t.jetons.durable]))) : '';
-  }
+  const lienDe = (adresse, jetons) => adresse.replace(/#.*$/, '') + '#relier=' + C.base64url(new TextEncoder().encode(JSON.stringify([1, jetons.cleApp, jetons.durable])));
+  function lienTelephone(adresse, id) { const t = telephones.find(x => x.id === id); return t ? lienDe(adresse, t.jetons) : ''; }
+  /** Le même lien, avec l'autorisation de cet appareil : pour passer dans un autre navigateur du même téléphone, sans l'ordinateur. */
+  const lienIci = adresse => (liaison || provisoire ? lienDe(adresse, (liaison || provisoire).jetons) : '');
   function lireLien(fragment) {
     const m = /^#?\/?relier=([\w-]+)$/.exec(fragment || '');
     if (!m) return null;
@@ -395,7 +395,7 @@
     demarrer, synchroniser, planifier, acces, etat: () => etat, liee: () => !!liaison, occupee: () => !!enCours, appareil,
     demander, validerCode, validerLien, terminer, liaisonEnCours, abandonner, cleApp: () => cle,
     choisir, saisirMotDePasse, oublierMotDePasse, changerMotDePasse, delier, revoquer, lireLien,
-    demanderTelephone, validerCodeTelephone, abandonnerTelephone, couperTelephone, lienTelephone, demandeTelephone: () => (demandeTel ? demandeTel.adresse : ''), telephones: () => telephones.map(({ id, le }) => ({ id, le })),
+    demanderTelephone, validerCodeTelephone, abandonnerTelephone, couperTelephone, lienTelephone, lienIci, demandeTelephone: () => (demandeTel ? demandeTel.adresse : ''), telephones: () => telephones.map(({ id, le }) => ({ id, le })),
     journal, trancher, copies, restaurer
   };
 })(typeof window !== 'undefined' ? (window.PR = window.PR || {}) : (globalThis.PR = globalThis.PR || {}));

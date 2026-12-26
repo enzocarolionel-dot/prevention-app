@@ -87,6 +87,50 @@
 
   function confirmer(message) { return window.confirm(message); }
 
+  // ----- Choisir des fichiers -------------------------------------------------------------------------------------------
+  /**
+   * Bouton d'import. Le vrai champ du navigateur le recouvre, invisible : le doigt le touche directement. Un champ caché, actionné par
+   * un script, n'ouvre rien dans certains navigateurs de téléphone.
+   */
+  const boutonFichier = (id, libelle, attributs = '', classe = 'btn-primary') =>
+    `<span class="btn ${classe} btn-fichier" id="${id}"><span aria-hidden="true">⭳ ${esc(libelle)}</span><input type="file" ${attributs} aria-label="${esc(libelle)}" title="${esc(libelle)}"></span>`;
+  const ATTENTE = 3000;
+  let choix = null, alerte = null, guet = false;
+  /**
+   * Appelle fn avec les fichiers choisis ; quoi qu'il arrive, l'utilisateur a une réponse. Sur un téléphone, la liste des fichiers passe
+   * devant l'application : si l'application reste devant, rien ne s'est ouvert.
+   */
+  function surFichiers(bouton, fn) {
+    const champ = $('input', bouton);
+    if (!guet) { guet = true; const noter = () => { if (choix) choix.ouverte = true; }; window.addEventListener('blur', noter); document.addEventListener('visibilitychange', noter); }
+    champ.addEventListener('click', () => {
+      if (choix && choix.veille && choix.champ === champ) return; // doigt impatient : la première attente continue
+      const c = choix = { champ, ouverte: PR.synchro.appareil() !== 'téléphone' }; // champ gardé ici : il reçoit la réponse même si la page est redessinée
+      c.veille = setTimeout(() => { c.veille = 0; if (choix === c && !c.ouverte) rienOuvert(); }, ATTENTE);
+    });
+    /** Le navigateur a répondu. Rend faux s'il l'a fait sans avoir rien montré. */
+    const repondu = () => { const c = choix; choix = null; if (alerte) $('[data-close]', alerte).click(); return !c || c.ouverte; };
+    champ.addEventListener('cancel', () => { if (repondu()) toast('Aucun fichier choisi'); else rienOuvert(); });
+    champ.addEventListener('change', async () => {
+      const l = Array.from(champ.files);
+      repondu(); champ.value = '';
+      if (!l.length) { toast('Aucun fichier choisi'); return; }
+      try { await fn(l); } catch (e) { console.error(e); toast('Import impossible : ' + e.message); }
+    });
+  }
+  /** Téléphone : la liste des fichiers ne s'est pas ouverte. Dit pourquoi et propose Chrome, pour lequel l'application est faite. */
+  function rienOuvert() {
+    if (alerte || $('dialog[open]')) return;
+    const i = PR.installation, nom = i ? i.navigateur() : '', passer = !!i && i.passable();
+    alerte = formDialog({
+      titre: 'La liste de vos fichiers ne s\'ouvre pas ?', sansFocus: true, libelleFermer: 'Fermer', libelleOk: passer ? 'Passer dans Chrome' : 'D\'accord',
+      html: `<div class="full" id="rienOuvert"><p>${passer && nom && nom !== 'Chrome' ? `L'application est ouverte dans <b>${esc(nom)}</b>, qui ne laisse pas toujours choisir un fichier. Elle est faite pour Chrome.`
+    : 'Le navigateur n\'a pas répondu. Fermez complètement l\'application, rouvrez-la et réessayez.' + (passer ? ' Si rien ne change, passez-la dans Chrome.' : '')}</p>
+        ${passer ? '<p>Vos données vous suivent, et l\'ordinateur n\'est pas nécessaire.</p>' : ''}</div>`,
+      valider() { if (passer) PR.modules.synchronisation.versChrome(); return { ok: true }; }, surFermeture() { alerte = null; }
+    });
+  }
+
   /**
    * Filtres d'une page : seul le résultat est redessiné, par afficher(paramètres). Le formulaire reste en place, pour qu'une date puisse
    * être tapée en entier au clavier. adresse(FormData) → « #/… », enregistrée sans recharger. Champ de date vidé ou incomplet : la dernière
@@ -125,5 +169,5 @@
     else secours();
   }
 
-  PR.ui = { $, $$, esc, pad, isoDate, parseISO, fmt, heure, nombre, pluriel, pourcent, toast, telLink, mailLink, formDialog, confirmer, surFiltres, defilables, copier };
+  PR.ui = { $, $$, esc, pad, isoDate, parseISO, fmt, heure, nombre, pluriel, pourcent, toast, telLink, mailLink, formDialog, confirmer, boutonFichier, surFichiers, surFiltres, defilables, copier };
 })(window.PR = window.PR || {});

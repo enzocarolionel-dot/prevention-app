@@ -92,6 +92,12 @@ h1, h2, h3 { margin: 0; line-height: 1.2; }
 }
 .btn:hover { border-color: var(--accent); }
 a.btn { text-decoration: none; }
+/* Bouton d'import : le vrai champ du navigateur le recouvre, invisible */
+.btn-fichier { position: relative; display: inline-block; overflow: hidden; }
+.btn-fichier[hidden] { display: none; }
+.btn-fichier input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.btn-fichier input::file-selector-button { cursor: pointer; }
+.btn-fichier:focus-within:has(:focus-visible) { outline: 3px solid #f5b400; outline-offset: 2px; }
 .btn-primary { background: var(--accent); color: var(--accent-contrast); border-color: var(--accent); }
 .topbar .btn-ghost { background: transparent; color: #fff; border-color: rgba(255, 255, 255, .35); }
 .topbar .btn-ghost:hover { background: rgba(255, 255, 255, .12); }
@@ -879,6 +885,8 @@ a.icon-btn { display: inline-flex; align-items: center; justify-content: center;
 .sync-conflits { border-left: 4px solid var(--warn); }
 .sync-conflits li { padding: 12px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
 .sync-installer { border-left: 4px solid var(--accent); }
+.sync-installer li > .btn { display: inline-block; margin: 8px 0 4px; }
+.sync-installer summary { padding: 6px 0; }
 .sync-page .list.compact li { padding: 8px 0; border-bottom: 1px solid var(--border); }
 .sync-page .list.compact li:last-child { border-bottom: 0; }
 .sync-copie { display: flex; justify-content: space-between; align-items: center; gap: 6px 10px; flex-wrap: wrap; }

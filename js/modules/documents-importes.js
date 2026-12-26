@@ -17,7 +17,6 @@
   const opt = (v, l, cur) => `<option value="${esc(v)}"${cur === v ? ' selected' : ''}>${esc(l)}</option>`;
 
   // ----- Importer ------------------------------------------------------------------------------------------------
-  const choisir = () => $('#fileDocuments').click();
   const blocRefus = () => (!refuses.length ? '' : `<div class="banner banner-warn full" id="refusImport" role="alert">${refuses.length > 1 ? refuses.length + ' fichiers non importés' : 'Fichier non importé'}
       <ul>${refuses.map(r => `<li>« ${esc(r.nom)} » : ${esc(r.raison)}</li>`).join('')}</ul></div>`);
   function montrer() { if (location.hash === ONGLET) PR.app.route(); else location.hash = ONGLET; }
@@ -136,5 +135,5 @@
     $$('[data-copie]', el).forEach(b => b.addEventListener('click', () => ouvrir(PR.store.get('documents', b.dataset.copie), true)));
   }
 
-  PR.documentsImportes = { choisir, importer, ouvrir, supprimer, affichable, blocRefus, oublierRefus() { refuses = []; }, pastille, surEtat, brancher };
+  PR.documentsImportes = { importer, ouvrir, supprimer, affichable, blocRefus, oublierRefus() { refuses = []; }, pastille, surEtat, brancher };
 })(window.PR = window.PR || {});

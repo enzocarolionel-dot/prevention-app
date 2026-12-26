@@ -6,7 +6,7 @@
  */
 (function (PR) {
   'use strict';
-  const { $, $$, esc, isoDate, toast, confirmer, pluriel } = PR.ui;
+  const { $, $$, esc, isoDate, toast, confirmer, pluriel, boutonFichier, surFichiers } = PR.ui;
   const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   const TYPES = { classe_nouvelle: 'Nouvelles classes', classe_modifiee: 'Classes différentes', seance_nouvelle: 'Nouvelles séances', seance_modifiee: 'Séances différentes', mois: 'Mois différents' };
 
@@ -45,8 +45,6 @@
     return n('classes') + ' classes et ' + n('seances') + ' séances' + (isNaN(le) ? '' : ', enregistrées le ' + le.toLocaleDateString('fr-FR') + ' à ' + le.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', 'h'));
   }
 
-  /** Bouton d'import : accept limite les fichiers proposés ('' : tous, et plusieurs à la fois). */
-  function choisir(accept) { const x = $('#fileImport'); x.accept = accept || ''; x.multiple = !accept; x.click(); }
   /** Une sauvegarde ou un tableau connu est repris dans les données ; tout autre fichier est un document, pour la bibliothèque. */
   async function importer(fichiers, apres) {
     const file = fichiers[0], ranger = () => PR.documentsImportes.importer(fichiers);
@@ -173,12 +171,12 @@
         <div class="card">
           <h2>Importer un document</h2>
           <p>PDF, Word, Excel, PowerPoint, photo… Il est rangé dans la <a href="#/documents?groupe=importe">bibliothèque</a>${PR.synchro.liee() ? ' et arrive aussi, chiffré, sur vos autres appareils' : ''}.</p>
-          <button class="btn btn-primary" id="dDocument">⭳ Choisir un document</button>
+          ${boutonFichier('dDocument', 'Choisir un document', 'multiple')}
         </div>
         <div class="card">
           <h2>Importer un tableau Excel</h2>
           <p>Tableau <b>Mobilipass</b> (planning et recensement) ou <b>planning de service</b>, au format .xlsx. Un aperçu des différences s'affiche : rien n'est modifié avant votre accord.</p>
-          <button class="btn btn-primary" id="dExcel">⭳ Choisir un fichier Excel</button>
+          ${boutonFichier('dExcel', 'Choisir un fichier Excel', 'accept=".xlsx,.xlsm,.xls"')}
         </div>
         <div class="card">
           <h2>Exporter les tableaux</h2>
@@ -198,7 +196,7 @@
         <div class="card">
           <h2>Restaurer</h2>
           <p>Reprend un fichier JSON exporté par l'application (les anciennes versions sont converties automatiquement). <strong>Les données actuelles sont remplacées.</strong></p>
-          <button class="btn" id="dImport">⭳ Importer un fichier JSON</button>
+          ${boutonFichier('dImport', 'Importer un fichier JSON', 'accept=".json"', '')}
         </div>
         ${blocControle(db)}
         ${blocProtection(db)}
@@ -210,9 +208,8 @@
       </div>
 `;
     $('#dExport', root).addEventListener('click', exporter);
-    $('#dDocument', root).addEventListener('click', PR.documentsImportes.choisir);
-    $('#dExcel', root).addEventListener('click', () => choisir('.xlsx,.xlsm,.xls'));
-    $('#dImport', root).addEventListener('click', () => choisir('.json'));
+    surFichiers($('#dDocument', root), PR.documentsImportes.importer);
+    ['#dExcel', '#dImport'].forEach(s => surFichiers($(s, root), l => importer(l, PR.app.route)));
     const sel = $('#fExport select', root), csv = $('[data-format=csv]', root);
     sel.addEventListener('change', () => { csv.disabled = T[sel.value][1].length > 1; });
     $$('[data-format]', root).forEach(b => b.addEventListener('click', () => exporterTableau(sel.value, b.dataset.format)));
@@ -232,5 +229,5 @@
   }
 
   PR.modules = PR.modules || {};
-  PR.modules.donnees = { telecharger, render, exporter, choisir, importer, exporterTableau, apercuOuvert: () => !!enCours };
+  PR.modules.donnees = { telecharger, render, exporter, importer, exporterTableau, apercuOuvert: () => !!enCours };
 })(window.PR = window.PR || {});

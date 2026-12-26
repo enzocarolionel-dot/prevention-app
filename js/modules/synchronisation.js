@@ -3,6 +3,7 @@
  * - Mise en route en trois étapes : clé Dropbox, autorisation, mot de passe ; sur le téléphone : code QR puis mot de passe
  * - État des échanges (détail de chaque passage), modifications à vérifier, copies de sécurité
  * - Téléphones : chacun a sa propre autorisation, donnée par un code QR et coupée séparément (v0.9)
+ * - Passage dans Chrome d'un téléphone ouvert dans un autre navigateur (v1.3.1)
  * - Pastille d'état dans la barre du haut et dans le menu
  * Le moteur est dans js/synchro.js ; cette page ne fait qu'afficher et transmettre.
  */
@@ -12,7 +13,7 @@
   const S = PR.synchro, C = PR.chiffrement;
   const DUREE_CODE = 180000; // le code QR disparaît au bout de 3 minutes
 
-  let erreur = '', oubli = false, choix = null, motDePasse = '', codeVisible = '', minuterieCode = null, travail = false, volet = '';
+  let erreur = '', oubli = false, choix = null, motDePasse = '', codeVisible = '', minuterieCode = null, travail = false, volet = '', chromeDemande = false;
   const tel = () => S.appareil() === 'téléphone';
   const ici = () => (tel() ? 'ce téléphone' : 'cet ordinateur');
   const quand = iso => {
@@ -103,11 +104,12 @@
     const l = S.liaisonEnCours(), etape = choix ? 'choix' : l ? l.etape : 'debut';
     if (etape === 'choix') return messageErreur() + pageChoix(choix.distant, choix.local);
     const qr = PR.donnees.vide && etape === 'debut' && volet !== 'sansqr';
-    if (qr) return messageErreur() + `<div class="card"><h2>Relier ${ici()}</h2>
+    if (qr) return messageErreur() + copieVide() + `<div class="card"><h2>Relier ${ici()}</h2>
         <ol class="etapes-simples"><li>Sur l'ordinateur, ouvrez l'application, puis <b>Synchronisation</b>.</li><li>Cliquez sur <b>Relier un téléphone</b> et suivez les deux étapes, jusqu'au carré noir et blanc.</li><li>Visez ce carré avec l'<b>appareil photo</b> de ce téléphone, <b>sans prendre de photo</b>, et touchez le lien qui apparaît.</li></ol>
         <p class="small muted">Vous n'avez pas encore réglé la synchronisation sur l'ordinateur ? Commencez par lui.</p>
         <button class="btn btn-sm" id="sansQr">Je ne peux pas scanner le code</button></div>`;
-    const seul = PR.donnees.vide && etape === 'motdepasse';
+    const seul = PR.donnees.vide && etape === 'motdepasse', chrome = seul && volet !== 'ici' ? blocChrome(false) : '';
+    if (chrome) return messageErreur() + chrome;
     const intro = PR.donnees.vide ? '' : '<div class="card"><p>Vos données restent sur chaque appareil. Pour passer de l\'un à l\'autre, elles voyagent par votre Dropbox, comme vos documents importés, <b>chiffrées et illisibles sans votre mot de passe</b>. La mise en route se fait une seule fois, puis tout est automatique.</p></div>';
     return messageErreur() + intro + `<ol class="etapes">
       ${seul ? '' : etapeCarte(1, 'Préparer Dropbox', etape === 'debut', etape !== 'debut', formCle())}
@@ -115,6 +117,46 @@
       ${etapeCarte(seul ? '' : 3, 'Mot de passe de synchronisation', etape === 'motdepasse', false, l ? formMotDePasse(l.existe && !oubli) : '')}</ol>
       ${etape !== 'debut' ? '<button class="btn btn-sm" id="recommencer">Recommencer depuis le début</button>' : ''}`;
   }
+
+  // --------------------------------------------------------------------- Téléphone : l'application n'est pas dans Chrome
+  const autreNavigateur = () => { const i = PR.installation, nom = i && i.passable() ? i.navigateur() : ''; return nom === 'Chrome' ? '' : nom; };
+  /** Heure du départ vers Chrome, puis « revenu » si le lien s'est ouvert dans ce même navigateur : Chrome n'a pas pris le relais, ou l'application y est déjà. */
+  const CLE_PASSAGE = PR.serviceData.cle + '-passage', revenu = () => localStorage.getItem(CLE_PASSAGE) === 'revenu';
+  /**
+   * Passer dans Chrome sans l'ordinateur : le lien porte l'autorisation de ce téléphone, il ne reste que le mot de passe à taper.
+   * Affiché si le navigateur se présente (Avast, Firefox…), ou à la demande. relie : l'application contient déjà les données.
+   */
+  function blocChrome(relie) {
+    const i = PR.installation, nom = autreNavigateur(), ici = revenu();
+    if (!i || !i.passable() || !(nom || chromeDemande)) return '';
+    const coller = 'gardez le doigt appuyé sur la barre d\'adresse, touchez <b>Coller</b> et validez. Ce lien donne accès au fichier chiffré : ne l\'envoyez à personne.';
+    return `<div class="card sync-installer" id="versChrome"><h2>Passer dans Chrome</h2>
+      <p>${ici ? (nom ? `Le lien s'est ouvert dans <b>${esc(nom)}</b>, pas dans Chrome. Il faut le coller vous-même :` : 'Le lien s\'est ouvert dans ce même navigateur. <b>Si c\'est déjà Chrome, il n\'y a rien à changer</b> : fermez complètement l\'application, rouvrez-la et réessayez. Sinon, collez le lien vous-même dans Chrome :')
+    : (nom ? `L'application est ouverte dans <b>${esc(nom)}</b>. Elle` : 'L\'application') + ' est faite pour Chrome : ailleurs, la liste de vos fichiers peut ne pas s\'ouvrir. ' + (relie ? 'Vos données vous suivent, et l\'ordinateur n\'est pas nécessaire.' : 'Continuez dans Chrome avant de taper votre mot de passe.')}</p>
+      <ol class="etapes-simples">${ici ? `<li>Touchez ce bouton :<br><button class="btn btn-primary" id="copierLien">Copier le lien</button></li><li>Ouvrez Chrome, ${coller}</li>`
+    : `<li>Touchez ce bouton, et acceptez si le téléphone demande la permission :<br><a class="btn btn-primary" id="ouvrirChrome" href="${esc(i.dansChrome(S.lienIci(i.adresse())))}">Ouvrir dans Chrome</a></li>`}
+        <li>Dans Chrome, tapez votre <b>mot de passe de synchronisation</b>, touchez <b>Relier ce téléphone</b>, puis <b>Installer</b>.</li>
+        ${relie && (nom || !ici) ? '<li>Quand Chrome affiche <b>Tout est à jour</b>, revenez ici et effacez cette copie, devenue inutile :<br><button class="btn" id="effacerCopie">Effacer cette copie</button></li><li>Sur l\'écran d\'accueil, supprimez l\'ancienne icône : celle qui ouvre une page «&nbsp;Bienvenue&nbsp;».</li>' : ''}</ol>
+      ${ici ? '' : `<details><summary class="small">Rien ne s'ouvre ?</summary><p class="small">Copiez le lien, ouvrez Chrome, ${coller}</p><button class="btn btn-sm" id="copierLien">Copier le lien</button></details>`}
+      ${relie ? '' : `<button class="btn btn-sm mt" id="resterIci">Continuer dans ${esc(nom || 'ce navigateur')}</button>`}</div>`;
+  }
+  /** Copie vide restée dans un autre navigateur : dire quelle icône supprimer. */
+  const copieVide = () => { const nom = autreNavigateur(); return nom ? `<div class="card sync-installer"><p>Cette copie vide est ouverte dans <b>${esc(nom)}</b>. Si l'application est déjà dans Chrome, supprimez cette icône de l'écran d'accueil et gardez l'autre.</p></div>` : ''; };
+  function brancherChrome(root) {
+    const b = (id, fn) => { const x = $(id, root); if (x) x.addEventListener('click', fn); }, i = PR.installation;
+    b('#ouvrirChrome', () => localStorage.setItem(CLE_PASSAGE, Date.now()));
+    b('#copierLien', () => PR.ui.copier(S.lienIci(i.adresse()), 'Lien copié : à coller dans Chrome'));
+    b('#resterIci', () => { volet = 'ici'; redessiner(); });
+    b('#effacerCopie', () => effacer('Effacer cette copie de l\'application ? À faire seulement quand Chrome affiche « Tout est à jour ». Les données de Chrome et de l\'ordinateur ne changent pas.', 'Copie effacée : supprimez maintenant son icône'));
+  }
+  /** Depuis le message « La liste de vos fichiers ne s'ouvre pas ? », ou les réglages. */
+  function versChrome() { chromeDemande = true; if (/^#\/synchronisation/.test(location.hash)) redessiner(); else location.hash = '#/synchronisation'; setTimeout(() => { const x = $('#versChrome'); if (x) x.scrollIntoView({ block: 'start' }); }, 60); }
+  /** Retire de ce téléphone les données, les documents et la liaison. */
+  function effacer(question, fait) {
+    const n = PR.fichiers.etat().n, quoi = [['attente', 'horsligne', 'erreur'].includes(S.etat().phase) ? 'des changements' : '', n ? pluriel(n, 'document') : ''].filter(Boolean).join(' et ');
+    if (confirmer(question + (quoi ? ' Attention, pas encore envoyé, donc perdu : ' + quoi + '.' : ''))) faire(async () => { await S.delier(true); localStorage.removeItem(CLE_PASSAGE); volet = ''; toast(fait); });
+  }
+
   /** Le site de Dropbox s'affiche en français ou en anglais : les deux noms sont donnés. */
   const enDeuxLangues = (fr, en) => `<b>${esc(fr)}</b> <span class="muted">(${esc(en)})</span>`;
   const formCle = () => `<ol class="etapes-simples">
@@ -148,6 +190,7 @@
     const f = (id, fn) => { const x = $(id, root); if (x) x.addEventListener('submit', e => { e.preventDefault(); fn(new FormData(x)); }); };
     const b = (id, fn) => { const x = $(id, root); if (x) x.addEventListener('click', fn); };
     b('#sansQr', () => { volet = 'sansqr'; redessiner(); });
+    brancherChrome(root);
     b('#recommencer', () => faire(async () => { await S.abandonner(); choix = null; oubli = false; volet = ''; }));
     b('#oubli', () => { oubli = true; erreur = ''; redessiner(); });
     f('#formCle', fd => faire(async () => {
@@ -209,7 +252,7 @@
     if (v !== 'normale') return messageErreur() + `<div class="card"><h2>${e.code === 'droits' ? 'Autorisations manquantes' : 'Autorisation à refaire'}</h2><p>${esc(e.message)}
       ${e.code === 'droits' ? 'Cochez-les sur le site de Dropbox (onglet « Autorisations », puis « Enregistrer les modifications »), et reliez de nouveau cet appareil.' : 'Elle a été annulée ou a expiré : reliez de nouveau cet appareil.'} Vos données de ${ici()} sont intactes.</p>
       <button class="btn btn-primary" id="relierDeNouveau">Relier de nouveau</button></div>`;
-    return messageErreur() + installation() + `<div class="card sync-etat" id="syncEtat">${blocEtat(e)}</div>
+    return messageErreur() + (blocChrome(true) || installation()) + `<div class="card sync-etat" id="syncEtat">${blocEtat(e)}</div>
       <div id="syncConflits"></div>
       ${tel() ? '' : blocTelephone()}
       <div class="grid two-cols-even"><div class="card"><h2>Derniers échanges</h2><div id="syncJournal"></div></div>
@@ -234,7 +277,7 @@
       <details${a ? '' : ' open'}><summary class="small">Adresse de l'application du téléphone</summary><form id="formAdresse" class="sync-form"><input type="url" name="adresse" aria-label="Adresse de l'application du téléphone" value="${esc(a)}" placeholder="https://…"><button class="btn btn-sm">Enregistrer</button></form></details></div>`;
   }
   const reglages = () => `<details class="card" id="syncReglages"${volet === 'reglages' ? ' open' : ''}><summary>Réglages</summary>
-      <dl class="fiche mt"><dt>Appareil</dt><dd>${tel() ? 'Téléphone' : 'Ordinateur'}</dd><dt>Clé de l'application</dt><dd><code>${esc(S.cleApp())}</code></dd><dt>Fichier</dt><dd>${esc(PR.dropbox.FICHIER.slice(1))}, et ${esc(PR.dropbox.DOSSIER.slice(1))} pour les documents importés, dans le dossier de l'application (« Applications » ou « Apps » dans votre Dropbox)</dd></dl>
+      <dl class="fiche mt"><dt>Appareil</dt><dd>${tel() ? 'Téléphone' : 'Ordinateur'}</dd>${PR.installation ? `<dt>Navigateur</dt><dd>${esc(PR.installation.navigateur() || 'Non reconnu')}${PR.installation.passable() && PR.installation.navigateur() !== 'Chrome' ? ' <button class="btn btn-sm" id="passerChrome">Passer dans Chrome</button>' : ''}</dd>` : ''}<dt>Clé de l'application</dt><dd><code>${esc(S.cleApp())}</code></dd><dt>Fichier</dt><dd>${esc(PR.dropbox.FICHIER.slice(1))}, et ${esc(PR.dropbox.DOSSIER.slice(1))} pour les documents importés, dans le dossier de l'application (« Applications » ou « Apps » dans votre Dropbox)</dd></dl>
       <h3 class="mt">Changer le mot de passe</h3><form id="formChanger" class="sync-form"><label for="s-n1">Nouveau mot de passe</label>${champMdp('s-n1', 'n1', 'new-password')}<label for="s-n2">Le même, une seconde fois</label>${champMdp('s-n2', 'n2', 'new-password')}
         <div class="sync-actions"><button class="btn">Changer</button><button type="button" class="btn" data-proposer>Proposer un mot de passe</button></div></form>
       <p class="small muted">Il sera demandé une fois sur vos autres appareils.</p>
@@ -267,10 +310,8 @@
     b('#relierDeNouveau', () => faire(() => refaire(() => S.delier(false))));
     b('#revoquer', () => { if (confirmer('Couper l\'accès à Dropbox pour tous les téléphones et pour cet ordinateur ?')) faire(async () => { await refaire(S.revoquer); toast('Accès coupés'); }); });
     b('#delier', () => { if (confirmer('Arrêter la synchronisation sur cet ordinateur ? Ses données sont conservées.')) faire(() => S.delier(false)); });
-    b('#effacer', () => {
-      const n = PR.fichiers.etat().n, quoi = [['attente', 'horsligne', 'erreur'].includes(S.etat().phase) ? 'des changements' : '', n ? pluriel(n, 'document') : ''].filter(Boolean).join(' et ');
-      if (confirmer('Effacer toutes les données de ce téléphone ?' + (quoi ? ' Attention, pas encore envoyé, donc perdu : ' + quoi + '.' : ''))) faire(async () => { await S.delier(true); volet = ''; toast('Téléphone effacé'); });
-    });
+    b('#effacer', () => effacer('Effacer toutes les données de ce téléphone ?', 'Téléphone effacé'));
+    b('#passerChrome', versChrome); brancherChrome(root);
     f('#formAdresse', fd => {
       const a = String(fd.get('adresse')).trim();
       if (a && !PR.controle.adresseSure(a)) { erreur = 'Adresse attendue : https://…/'; redessiner(); return; }
@@ -312,10 +353,11 @@
 
   /** Lien du code QR ouvert sur un téléphone : l'autorisation est vérifiée, il ne reste que le mot de passe. */
   function accueillir(lien) {
-    if (S.liee()) { toast('Cet appareil est déjà relié'); return; }
-    faire(() => S.validerLien(lien));
+    const retour = Date.now() - localStorage.getItem(CLE_PASSAGE) < 6e5; // parti d'ici il y a moins de dix minutes, et revenu ici
+    if (retour) localStorage.setItem(CLE_PASSAGE, 'revenu');
+    if (!S.liee()) faire(() => S.validerLien(lien)); else if (retour) versChrome(); else toast('Cet appareil est déjà relié');
   }
 
   PR.modules = PR.modules || {};
-  PR.modules.synchronisation = { render, surEtat, saisie, accueillir };
+  PR.modules.synchronisation = { render, surEtat, saisie, accueillir, versChrome };
 })(window.PR = window.PR || {});

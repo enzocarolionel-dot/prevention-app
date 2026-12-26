@@ -31,13 +31,11 @@
       <div class="clock-date" id="clockDate"></div>
     </div>
     <div class="top-actions">
-      <button class="btn btn-ghost" id="btnImport" title="Importer un tableau Excel, un document ou une sauvegarde">⭳ Importer</button>
+      <span class="btn btn-ghost btn-fichier" id="btnImport"><span aria-hidden="true">⭳ Importer</span><input type="file" multiple aria-label="Importer" title="Importer un tableau Excel, un document ou une sauvegarde"></span>
       <button class="btn btn-ghost" id="btnExport" title="Sauvegarder toutes les données (JSON)">⭱ Exporter</button>
       <a class="icon-btn sync-btn" id="btnSync" href="#/synchronisation" title="Synchronisation" aria-label="Synchronisation">⇄</a>
       <a class="icon-btn" id="btnAide" href="#/aide" title="Aide sur cette page" aria-label="Aide sur cette page">?</a>
       <button class="icon-btn" id="themeToggle" aria-label="Basculer thème clair / sombre" title="Thème jour / nuit">☾</button>
-      <input type="file" id="fileImport" multiple hidden>
-      <input type="file" id="fileDocuments" multiple hidden>
     </div>
   </header>
 

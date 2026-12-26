@@ -7,7 +7,7 @@
   'use strict';
   const { $, $$, esc, pad, fmt, toast } = PR.ui;
 
-  const VERSION = '1.3.0';
+  const VERSION = '1.3.1';
   const THEME_KEY = PR.serviceData.cle + '-theme';
 
   // ----- Menu (colonne de gauche) ----------------------------------------
@@ -94,7 +94,7 @@
   function occupe() {
     if ($('dialog[open]') || PR.modules.donnees.apercuOuvert() || PR.modules.synchronisation.saisie()) return true;
     const a = document.activeElement;
-    return !!a && a.matches('#content input, #content select, #content textarea') && Date.now() - dernierGeste < 15000;
+    return !!a && a.matches('#content input:not([type=file]), #content select, #content textarea') && Date.now() - dernierGeste < 15000;
   }
   /** Redessine la page affichée sans déplacer l'écran ni refermer ce qui était ouvert. */
   function rafraichir() {
@@ -157,12 +157,7 @@
   // ----- Import / Export (barre du haut) -----------------------------------
   function initImportExport() {
     $('#btnExport').addEventListener('click', () => PR.modules.donnees.exporter());
-    $('#btnImport').addEventListener('click', () => PR.modules.donnees.choisir());
-    $('#fileImport').addEventListener('change', e => {
-      const l = Array.from(e.target.files); e.target.value = '';
-      if (l.length) PR.modules.donnees.importer(l, route);
-    });
-    $('#fileDocuments').addEventListener('change', e => { const l = Array.from(e.target.files); e.target.value = ''; PR.documentsImportes.importer(l); });
+    PR.ui.surFichiers($('#btnImport'), l => PR.modules.donnees.importer(l, route));
   }
 
   // ----- Démarrage -------------------------------------------------------

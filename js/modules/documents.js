@@ -43,7 +43,7 @@
         <div><h1>Bibliothèque d'outils</h1>
           <p>${actifs.length} outils · ${nb('modele')} modèles du service, dont ${nb('reference')} documents de référence · ${nb('ressource')} ressources pédagogiques${nb('importe') ? ` · ${nb('importe')} document${nb('importe') > 1 ? 's' : ''} importé${nb('importe') > 1 ? 's' : ''}` : ''}</p></div>
         <div class="head-actions">
-          <button class="btn btn-primary" id="importerDoc">⭳ Importer un document</button>
+          ${PR.ui.boutonFichier('importerDoc', 'Importer un document', 'multiple')}
           <button class="btn" id="addDoc">+ Ajouter un outil</button>
           ${location.protocol === 'file:' ? '<button class="btn" id="reglerDossier">Dossier des documents</button>' : ''}
         </div>
@@ -76,7 +76,7 @@
     });
     $('#resetDocs', root).addEventListener('click', () => { const g = filtres.groupe; Object.assign(filtres, VIDE, { groupe: g }); dessinerPage(root); });
     $('#addDoc', root).addEventListener('click', () => formulaire(null, () => dessinerPage(root)));
-    $('#importerDoc', root).addEventListener('click', I.choisir);
+    PR.ui.surFichiers($('#importerDoc', root), I.importer);
     if ($('#reglerDossier', root)) $('#reglerDossier', root).addEventListener('click', () => reglerDossier(() => dessinerPage(root)));
     dessinerListe($('#resultat', root), root);
   }
